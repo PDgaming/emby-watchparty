@@ -147,7 +147,7 @@ function joinParty() {
 </script>
 
 <template>
-  <div class="index-page">
+  <div class="index-page page-shell">
     <div class="hero">
       <div class="hero-badge badge badge-primary">Watch Party {{ releaseLine }}</div>
       <h1>Emby Watch Party</h1>
@@ -155,15 +155,15 @@ function joinParty() {
     </div>
 
     <main class="action-cards">
-      <div class="action-card card card-interactive" @click="createParty">
-        <div class="card-icon">+</div>
+      <div class="action-card card card-interactive" @click="createParty" role="button" tabindex="0" @keydown.enter.prevent="createParty" @keydown.space.prevent="createParty">
+        <div class="card-icon" aria-hidden="true">+</div>
         <h2>{{ t('interface.index.create_party') }}</h2>
         <p>{{ t('interface.index.start_a_new_watch_party_and_invite_friends_to_join') }}</p>
-        <button class="btn btn-primary">{{ t('interface.index.create_party') }}</button>
+        <button class="btn btn-primary card-action" type="button">{{ t('interface.index.create_party') }}</button>
       </div>
 
       <div class="action-card card">
-        <div class="card-icon">#</div>
+        <div class="card-icon" aria-hidden="true">#</div>
         <h2>{{ t('interface.index.join_party') }}</h2>
         <p>{{ t('interface.index.enter_a_party_code_to_join_an_existing_watch_party') }}</p>
         <div class="join-form">
@@ -173,13 +173,14 @@ function joinParty() {
             :placeholder="t('interface.index.party_code')"
             type="text"
             maxlength="6"
+            :aria-label="t('interface.index.party_code')"
           />
-          <button @click="joinParty" class="btn btn-secondary">{{ t('interface.index.join') }}</button>
+          <button @click="joinParty" class="btn btn-secondary" type="button">{{ t('interface.index.join') }}</button>
         </div>
       </div>
     </main>
 
-    <div class="index-language">
+    <div class="index-toolbar">
       <LanguageSelector />
     </div>
 
@@ -193,17 +194,24 @@ function joinParty() {
     </div>
 
     <section v-if="!auth.requireLogin && parties.length" class="active-parties">
-      <h2 class="ap-heading">{{ t('interface.index.active_parties') }}</h2>
+      <div class="section-head">
+        <h2 class="ap-heading">{{ t('interface.index.active_parties') }}</h2>
+        <span class="badge">{{ parties.length }}</span>
+      </div>
       <ul class="ap-list">
         <li
           v-for="p in parties"
           :key="p.code"
           class="ap-item card card-interactive"
+          role="button"
+          tabindex="0"
           @click="joinListedParty(p.code)"
+          @keydown.enter.prevent="joinListedParty(p.code)"
+          @keydown.space.prevent="joinListedParty(p.code)"
         >
           <div class="ap-now">
             <span class="ap-label">{{ p.playing ? t('interface.index.now_watching') : t('interface.index.in_lobby') }}</span>
-            <span class="ap-title">{{ p.playing ? p.title : t('interface.index.no_video_selected_yet') }}</span>
+            <span class="ap-title" :title="p.playing ? (p.title || '') : t('interface.index.no_video_selected_yet')">{{ p.playing ? p.title : t('interface.index.no_video_selected_yet') }}</span>
           </div>
           <div class="ap-meta">
             <span class="ap-count">{{ t('interface.index.people', { count: p.user_count }) }}</span>
@@ -245,23 +253,18 @@ function joinParty() {
   justify-content: center;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: max(var(--space-xl), env(safe-area-inset-top))
-    max(var(--space-xl), env(safe-area-inset-right))
-    max(var(--space-xl), env(safe-area-inset-bottom))
-    max(var(--space-xl), env(safe-area-inset-left));
+  gap: var(--space-xl);
 }
 
-.index-language {
+.index-toolbar {
+  width: min(100%, 860px);
   display: flex;
   justify-content: center;
-  max-width: 100%;
-  min-width: 0;
-  margin-top: var(--space-xl);
 }
 
 .hero {
   text-align: center;
-  margin-bottom: var(--space-2xl);
+  max-width: 760px;
 }
 
 .hero-badge {
@@ -269,8 +272,8 @@ function joinParty() {
 }
 
 .hero h1 {
-  font-size: 2.5rem;
-  letter-spacing: -0.03em;
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  letter-spacing: -0.04em;
   background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent-primary) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -278,26 +281,27 @@ function joinParty() {
 }
 
 .hero-tagline {
-  font-size: 1.1rem;
+  font-size: clamp(1rem, 2vw, 1.15rem);
   color: var(--text-secondary);
   margin-top: var(--space-sm);
 }
 
 .action-cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-lg);
-  max-width: 700px;
+  max-width: 860px;
   width: 100%;
 }
 
 .action-card {
-  text-align: center;
-  padding: var(--space-xl);
+  text-align: left;
+  padding: clamp(1.25rem, 2.5vw, 2rem);
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-sm);
+  min-width: 0;
 }
 
 .card-icon {
@@ -311,27 +315,33 @@ function joinParty() {
   color: var(--accent-primary);
   background: var(--accent-primary-dim);
   border-radius: var(--radius-md);
-  margin-bottom: var(--space-sm);
+  margin-bottom: var(--space-xs);
 }
 
 .action-card h2 {
-  font-size: 1.2rem;
+  font-size: 1.25rem;
 }
 
 .action-card p {
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   color: var(--text-secondary);
   margin-bottom: var(--space-sm);
+  max-width: 28rem;
+}
+
+.card-action {
+  margin-top: auto;
 }
 
 .join-form {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-sm);
   width: 100%;
+  margin-top: auto;
 }
 
 .join-form input {
-  flex: 1;
   text-align: center;
   text-transform: uppercase;
   letter-spacing: 0.15em;
@@ -339,10 +349,6 @@ function joinParty() {
   min-width: 0;
 }
 
-/* Placeholder text bypasses the uppercase + wide letter-spacing
-   styling that real codes get. Otherwise the placeholder renders
-   wider than the input and Chrome shows truncation artifacts where
-   the last characters get clipped. */
 .join-form input::placeholder {
   text-transform: none;
   letter-spacing: 0;
@@ -351,23 +357,28 @@ function joinParty() {
 }
 
 .status-msg {
-  margin-top: var(--space-lg);
   color: var(--text-secondary);
   font-size: 0.9rem;
+  text-align: center;
 }
 
 /* ─── Active parties ─── */
 .active-parties {
-  margin-top: var(--space-2xl);
-  width: 100%;
-  max-width: 700px;
+  width: min(100%, 860px);
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
 }
 
 .ap-heading {
   font-size: 1.05rem;
-  margin-bottom: var(--space-md);
   color: var(--text-secondary);
-  text-align: center;
+  margin: 0;
 }
 
 .ap-list {
@@ -380,18 +391,20 @@ function joinParty() {
 }
 
 .ap-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-md);
   padding: var(--space-md) var(--space-lg);
   cursor: pointer;
+  min-width: 0;
 }
 
 .ap-now {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  gap: 0.15rem;
 }
 
 .ap-label {
@@ -415,6 +428,8 @@ function joinParty() {
   align-items: center;
   gap: var(--space-sm);
   flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .ap-count {
@@ -433,7 +448,7 @@ function joinParty() {
 }
 
 .ap-code {
-  font-family: 'Monaco', 'Consolas', monospace;
+  font-family: var(--font-mono);
   font-size: 0.85rem;
   letter-spacing: 0.1em;
   color: var(--accent-primary);
@@ -447,22 +462,40 @@ function joinParty() {
 }
 
 .index-footer {
-  margin-top: var(--space-2xl);
+  margin-top: var(--space-md);
   font-size: 0.85rem;
   color: var(--text-muted);
   display: flex;
   gap: var(--space-sm);
   align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 .dot { opacity: 0.4; }
 
-@media (max-width: 600px) {
+@media (max-width: 760px) {
   .action-cards {
     grid-template-columns: 1fr;
   }
-  .hero h1 {
-    font-size: 1.8rem;
+  .join-form {
+    grid-template-columns: 1fr;
+  }
+  .join-form .btn {
+    width: 100%;
+  }
+  .ap-item {
+    grid-template-columns: 1fr;
+    align-items: flex-start;
+  }
+  .ap-meta {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 420px) {
+  .action-card {
+    padding: var(--space-lg);
   }
 }
 </style>

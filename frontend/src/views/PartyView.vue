@@ -1356,7 +1356,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
       </button>
     </div>
     <header class="party-header">
-      <div class="header-left">
+      <div class="header-brand">
         <button
           v-if="versionInfo.version"
           class="brand"
@@ -1368,32 +1368,32 @@ async function submitBecomeHost(payload: { username: string; password: string })
           </span>
           <span class="brand-name">Watch Party<span class="brand-subtle">{{ t('party.by') }} <a href="https://github.com/oratorian" target="_blank" rel="noopener noreferrer">Oratorian</a></span></span>
         </button>
-        <button
-          class="party-pill"
-          :class="{ 'is-copied': copyState === 'copied', 'is-failed': copyState === 'failed' }"
-          @click="copyPartyId"
-          :title="COPY_MESSAGES[copyState]"
-          :aria-label="t('party.copy_party_code')"
-        >
-          <span class="party-pill-label">{{ t('party.code') }}</span>
-          <code class="party-pill-code">{{ route.params.id }}</code>
-          <!-- Same 22px box in every state so confirming a copy never reflows
-               the header. -->
-          <span class="party-pill-copy" aria-hidden="true">
-            <svg v-if="copyState === 'copied'" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-            <svg v-else-if="copyState === 'failed'" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
-            <svg v-else viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        <div class="header-meta">
+          <button
+            class="party-pill"
+            :class="{ 'is-copied': copyState === 'copied', 'is-failed': copyState === 'failed' }"
+            @click="copyPartyId"
+            :title="COPY_MESSAGES[copyState]"
+            :aria-label="t('party.copy_party_code')"
+          >
+            <span class="party-pill-label">{{ t('party.code') }}</span>
+            <code class="party-pill-code">{{ route.params.id }}</code>
+            <span class="party-pill-copy" aria-hidden="true">
+              <svg v-if="copyState === 'copied'" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+              <svg v-else-if="copyState === 'failed'" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>
+              <svg v-else viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+            </span>
+            <span class="party-pill-status" role="status">
+              {{ copyState === 'idle' ? '' : COPY_MESSAGES[copyState] }}
+            </span>
+          </button>
+          <span v-if="auth.hostUsername" class="host-badge" :title="t('party.host', { name: auth.hostUsername })">
+            {{ t('party.host', { name: auth.hostUsername }) }}
           </span>
-          <span class="party-pill-status" role="status">
-            {{ copyState === 'idle' ? '' : COPY_MESSAGES[copyState] }}
-          </span>
-        </button>
-        <span v-if="auth.hostUsername" class="host-badge" :title="t('party.host', { name: auth.hostUsername })">
-          {{ t('party.host', { name: auth.hostUsername }) }}
-        </span>
+        </div>
       </div>
-      <div class="header-actions">
-        <LanguageSelector />
+
+      <div class="header-status">
         <div class="viewer-chip" :title="t('party.watching', { count: party.userCount })">
           <span class="viewer-dot" aria-hidden="true"></span>
           <span>{{ t('party.watching_short', { count: party.userCount }) }}</span>
@@ -1408,14 +1408,13 @@ async function submitBecomeHost(payload: { username: string; password: string })
             <span v-if="party.userCount > 3" class="av av-more">+{{ party.userCount - 3 }}</span>
           </div>
         </div>
-        <!-- Disabled only while preparation is genuinely in flight. A failed
-             selection used to disable it too, and since a failed selection can
-             outlive the person who made it, that took the library away from
-             the whole room with no way to get it back. A fresh pick supersedes
-             a failed one server-side, so there is nothing to protect here. -->
+        <LanguageSelector class="header-language" />
+      </div>
+
+      <div class="header-actions">
         <button
           @click="libraryButtonAction"
-          class="chip-btn"
+          class="chip-btn chip-btn-primary-action"
           :disabled="selectionPreparing || (auth.isHost && !auth.partyUnlocked)"
         >
           <template v-if="selectionPreparing">{{ t('party.preparing_video') }}</template>
@@ -1426,47 +1425,43 @@ async function submitBecomeHost(payload: { username: string; password: string })
           <template v-else>{{ t('party.login_to_become_host') }}</template>
         </button>
         <button v-if="party.currentVideo && !pendingSelection" @click="stopVideo" class="chip-btn chip-btn-warn">{{ t('party.stop_video') }}</button>
-        <button
-          v-if="auth.isAdmin"
-          ref="adminTriggerBtn"
-          type="button"
-          class="ico-btn"
-          :title="t('party.open_admin', { provider: auth.mediaServerName })"
-          :aria-label="t('party.admin')"
-          @click="showAdminModal = true"
-        >
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-        </button>
-        <!-- Always rendered, so everyone can see whether the room is being
-             advertised, but only the host can change it. Disabled rather than
-             hidden: the server refuses a non-host anyway, so a live-looking
-             button would silently do nothing, and with no host at all the
-             state still matters to the people already in the room.
-             Unlisted, not private: the code keeps working either way. -->
-        <button
-          type="button"
-          class="ico-btn"
-          :class="{ 'ico-btn-active': party.hidden }"
-          :disabled="!auth.isHost"
-          :aria-pressed="party.hidden"
-          :title="!auth.isHost
-            ? (party.hidden
-              ? t('party.hidden_from_active_parties_only_the_host_can_change')
-              : t('party.listed_in_active_parties_only_the_host_can_change'))
-            : (party.hidden
-              ? t('party.hidden_from_active_parties_anyone_with_the_code_can')
-              : t('party.listed_in_active_parties_click_to_hide_it'))"
-          :aria-label="party.hidden ? t('party.party_is_hidden_from_active_parties') : t('party.party_is_listed_in_active_parties')"
-          @click="party.setHidden(!party.hidden)"
-        >
-          <svg v-if="party.hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><path d="M1 1l22 22"/></svg>
-          <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-        </button>
         <button @click="showMobileChat = true" class="chip-btn mobile-chat-toggle">{{ t('party.chat') }}</button>
-        <button @click="leaveParty" class="btn-leave" :title="t('party.leave_party')">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
-          {{ t('party.leave') }}
-        </button>
+        <div class="header-utility">
+          <button
+            v-if="auth.isAdmin"
+            ref="adminTriggerBtn"
+            type="button"
+            class="ico-btn"
+            :title="t('party.open_admin', { provider: auth.mediaServerName })"
+            :aria-label="t('party.admin')"
+            @click="showAdminModal = true"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+          </button>
+          <button
+            type="button"
+            class="ico-btn"
+            :class="{ 'ico-btn-active': party.hidden }"
+            :disabled="!auth.isHost"
+            :aria-pressed="party.hidden"
+            :title="!auth.isHost
+              ? (party.hidden
+                ? t('party.hidden_from_active_parties_only_the_host_can_change')
+                : t('party.listed_in_active_parties_only_the_host_can_change'))
+              : (party.hidden
+                ? t('party.hidden_from_active_parties_anyone_with_the_code_can')
+                : t('party.listed_in_active_parties_click_to_hide_it'))"
+            :aria-label="party.hidden ? t('party.party_is_hidden_from_active_parties') : t('party.party_is_listed_in_active_parties')"
+            @click="party.setHidden(!party.hidden)"
+          >
+            <svg v-if="party.hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24"/><path d="M1 1l22 22"/></svg>
+            <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+          <button @click="leaveParty" class="btn-leave" :title="t('party.leave_party')">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+            <span class="leave-label">{{ t('party.leave') }}</span>
+          </button>
+        </div>
       </div>
     </header>
 
@@ -2125,14 +2120,16 @@ async function submitBecomeHost(payload: { username: string; password: string })
 }
 
 .party-header {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  padding: env(safe-area-inset-top)
-    max(var(--space-md), env(safe-area-inset-right)) 0
-    max(var(--space-md), env(safe-area-inset-left));
-  height: 80px;
-  background: rgba(11, 14, 28, 0.5);
+  gap: var(--space-md);
+  padding: calc(var(--safe-top) + 10px)
+    max(var(--space-md), var(--safe-right))
+    10px
+    max(var(--space-md), var(--safe-left));
+  min-height: calc(var(--header-h) + var(--safe-top));
+  background: rgba(11, 14, 28, 0.58);
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   border-bottom: 1px solid var(--border-subtle);
@@ -2144,10 +2141,28 @@ async function submitBecomeHost(payload: { username: string; password: string })
   display: none;
 }
 
-.header-left {
+.header-brand {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
+}
+
+.header-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.header-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
 }
 
 /* Brand: cyan->magenta gradient mark + name. Click opens the version
@@ -2162,18 +2177,12 @@ async function submitBecomeHost(payload: { username: string; password: string })
   cursor: pointer;
   color: inherit;
   font: inherit;
+  min-width: 0;
 }
 
-/* The custom brand logo carries its own background, colour, and
-   silhouette, so the gradient frame the original play-arrow tile used
-   gets dropped. The rounded corners + soft cyan-tinted shadow stay on
-   the wrapper so the mark sits in the same visual idiom as the other
-   rounded chips in the header. Sized to 64px inside the 80px topbar
-   (8px breathing room top/bottom) so the logo reads as the dominant
-   identity element. */
 .brand-mark {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   border-radius: 12px;
   display: grid;
   place-items: center;
@@ -2297,7 +2306,21 @@ async function submitBecomeHost(payload: { username: string; password: string })
 .header-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.header-utility {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: 4px;
+}
+
+.header-language {
+  min-width: 0;
 }
 
 /* Viewer chip: live green dot + count + overlapping avatars. The
@@ -2464,20 +2487,27 @@ async function submitBecomeHost(payload: { username: string; password: string })
   display: none;
 }
 
+.leave-label {
+  display: inline;
+}
+
 .party-content {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, var(--chat-panel-width, 360px));
   flex: 1;
+  min-height: 0;
   overflow: hidden;
   position: relative;
 }
 
+.party-container.library-open .party-content {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, var(--chat-panel-width, 360px));
+}
+
 /* ─── Library Panel ─── */
 .library-panel {
-  flex: 1;
   min-width: 0;
-  /* Match the topbar's glass treatment so the panel reads as part of
-     the same surface stack instead of a solid block. Vertical fade
-     darkens the bottom slightly. */
+  min-height: 0;
   background: linear-gradient(180deg, rgba(11, 14, 28, 0.6) 0%, rgba(6, 7, 13, 0.6) 100%);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -2628,13 +2658,11 @@ async function submitBecomeHost(payload: { username: string; password: string })
 /* ─── Chat Panel ─── */
 .chat-panel {
   position: relative;
-  width: var(--chat-panel-width, 320px);
-  flex-shrink: 0;
+  width: auto;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  /* Mirror the library panel's glass surface so left/right shoulders
-     of the layout share the same backdrop treatment as the topbar. */
   background: linear-gradient(180deg, rgba(11, 14, 28, 0.6) 0%, rgba(6, 7, 13, 0.6) 100%);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -3017,6 +3045,18 @@ async function submitBecomeHost(payload: { username: string; password: string })
    Use the existing chat drawer at this intermediate breakpoint while
    retaining the normal desktop library layout. */
 @media (max-width: 1280px) {
+  .party-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand actions"
+      "status actions";
+    align-items: start;
+  }
+
+  .header-brand { grid-area: brand; }
+  .header-status { grid-area: status; justify-content: flex-start; }
+  .header-actions { grid-area: actions; justify-content: flex-end; }
+
   .chat-resize-handle {
     display: none;
   }
@@ -3025,14 +3065,12 @@ async function submitBecomeHost(payload: { username: string; password: string })
     display: none;
   }
 
-  .party-header,
-  .header-left,
-  .header-actions {
-    gap: var(--space-sm);
-  }
-
   .mobile-chat-toggle {
     display: inline-flex;
+  }
+
+  .party-content {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .chat-panel {
@@ -3040,13 +3078,14 @@ async function submitBecomeHost(payload: { username: string; password: string })
     top: 0;
     right: 0;
     bottom: 0;
-    width: min(92vw, 360px);
+    width: min(92vw, 380px);
     max-width: 100vw;
     z-index: 1001;
     transform: translateX(100%);
     transition: transform var(--transition-fast);
     box-shadow: var(--shadow-lg);
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-top: var(--safe-top);
+    padding-bottom: var(--safe-bottom);
   }
 
   .chat-panel.chat-mobile-open {
@@ -3085,15 +3124,51 @@ async function submitBecomeHost(payload: { username: string; password: string })
     display: none;
   }
 
+  .party-header {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "brand"
+      "status"
+      "actions";
+    gap: 10px;
+  }
+
+  .header-brand,
+  .header-status,
+  .header-actions {
+    justify-content: flex-start;
+  }
+
+  .header-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .header-utility {
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+
+  .chip-btn,
+  .btn-leave {
+    justify-content: center;
+    min-height: 40px;
+  }
+
+  .leave-label {
+    display: none;
+  }
+
   .mobile-library-header {
     display: flex;
     align-items: center;
     gap: var(--space-sm);
     flex-shrink: 0;
-    min-height: calc(52px + env(safe-area-inset-top));
-    padding: env(safe-area-inset-top)
-      max(var(--space-sm), env(safe-area-inset-right)) 0
-      max(var(--space-sm), env(safe-area-inset-left));
+    min-height: calc(52px + var(--safe-top));
+    padding: var(--safe-top)
+      max(var(--space-sm), var(--safe-right)) 0
+      max(var(--space-sm), var(--safe-left));
     background: rgba(11, 14, 28, 0.92);
     border-bottom: 1px solid var(--border-subtle);
     backdrop-filter: blur(20px) saturate(180%);
@@ -3124,26 +3199,8 @@ async function submitBecomeHost(payload: { username: string; password: string })
     font-size: 12px;
   }
 
-  .party-header {
-    align-items: flex-start;
-    gap: var(--space-sm);
-  }
-
-  .brand-name {
-    display: none;
-  }
-
-  .header-left,
-  .header-actions {
-    flex-wrap: wrap;
-    gap: var(--space-sm);
-  }
-
-  .mobile-chat-toggle {
-    display: inline-flex;
-  }
-
   .party-content {
+    grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
   }
 
@@ -3152,39 +3209,11 @@ async function submitBecomeHost(payload: { username: string; password: string })
     min-width: 0;
     height: 100%;
     overflow-x: hidden;
+    border-right: 0;
   }
 
   .chat-panel {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: min(92vw, 360px);
-    max-width: 100vw;
-    z-index: 1001;
-    transform: translateX(100%);
-    transition: transform var(--transition-fast);
-    box-shadow: var(--shadow-lg);
-    padding-bottom: env(safe-area-inset-bottom);
-  }
-
-  .chat-panel.chat-mobile-open {
-    transform: translateX(0);
-  }
-
-  .chat-close-btn {
-    display: inline-flex;
-  }
-
-  .chat-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    background: rgba(0, 0, 0, 0.45);
-    border: 0;
-    padding: 0;
-    cursor: pointer;
+    width: min(100vw, 420px);
   }
 }
 

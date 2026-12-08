@@ -51,13 +51,16 @@ function onPanelUnauthorized() {
 
 <template>
   <!-- Admin login -->
-  <div v-if="!authenticated" class="login-page">
+  <div v-if="!authenticated" class="login-page page-shell">
     <div class="login-card glass">
+      <div class="login-top">
+        <span class="badge badge-primary">Admin</span>
+        <LanguageSelector />
+      </div>
       <h1>{{ t('interface.admin.admin_panel') }}</h1>
-      <LanguageSelector />
       <p class="login-subtitle">{{ t('interface.admin.login_description', { provider: auth.mediaServerName }) }}</p>
       <div v-if="loginError" class="error-msg">{{ loginError }}</div>
-      <form @submit.prevent="adminLogin">
+      <form class="login-form" @submit.prevent="adminLogin">
         <div class="form-group">
           <label>{{ t('interface.admin.username') }}</label>
           <input v-model="loginUser" type="text" required autofocus />
@@ -73,11 +76,14 @@ function onPanelUnauthorized() {
   </div>
 
   <!-- Admin panel -->
-  <div v-else class="admin-page">
+  <div v-else class="admin-page page-shell page-shell-wide">
     <div class="admin-header">
-      <h1>{{ t('interface.admin.admin_panel') }}</h1>
-      <LanguageSelector />
+      <div class="admin-title">
+        <span class="badge badge-primary">Admin</span>
+        <h1>{{ t('interface.admin.admin_panel') }}</h1>
+      </div>
       <div class="admin-header-actions">
+        <LanguageSelector />
         <router-link :to="backToWatchPartyTarget" class="btn btn-ghost btn-small">{{ t('interface.admin.back_to_watchparty') }}</router-link>
         <button @click="logout" class="btn btn-small btn-danger">{{ t('interface.admin.logout') }}</button>
       </div>
@@ -89,22 +95,26 @@ function onPanelUnauthorized() {
 <style scoped>
 /* Login */
 .login-page {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  place-items: center;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: max(var(--space-xl), env(safe-area-inset-top))
-    max(var(--space-xl), env(safe-area-inset-right))
-    max(var(--space-xl), env(safe-area-inset-bottom))
-    max(var(--space-xl), env(safe-area-inset-left));
 }
 
 .login-card {
-  max-width: 400px;
+  max-width: 440px;
   width: 100%;
-  padding: var(--space-xl);
-  text-align: center;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  box-shadow: var(--shadow-lg);
+}
+
+.login-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+  flex-wrap: wrap;
 }
 
 .login-card h1 {
@@ -114,11 +124,16 @@ function onPanelUnauthorized() {
 .login-subtitle {
   color: var(--text-secondary);
   margin-bottom: var(--space-lg);
-  font-size: 0.9rem;
+  font-size: 0.92rem;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
 }
 
 .form-group {
-  margin-bottom: var(--space-md);
   text-align: left;
 }
 
@@ -132,12 +147,12 @@ function onPanelUnauthorized() {
 
 .btn-full {
   width: 100%;
-  padding: 0.75rem;
+  min-height: var(--control-min-h);
 }
 
 .back-link {
-  display: block;
-  margin-top: var(--space-md);
+  display: inline-block;
+  margin-top: var(--space-lg);
   font-size: 0.85rem;
   color: var(--text-muted);
 }
@@ -153,9 +168,8 @@ function onPanelUnauthorized() {
 
 /* Admin Panel */
 .admin-page {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: var(--space-lg);
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .admin-header {
@@ -163,8 +177,18 @@ function onPanelUnauthorized() {
   flex-wrap: wrap;
   gap: var(--space-md);
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   margin-bottom: var(--space-lg);
+}
+
+.admin-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.admin-title h1 {
+  margin: 0;
 }
 
 .admin-header-actions {
@@ -172,5 +196,16 @@ function onPanelUnauthorized() {
   flex-wrap: wrap;
   gap: var(--space-sm);
   align-items: center;
+  justify-content: flex-end;
+}
+
+@media (max-width: 640px) {
+  .admin-header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .admin-header-actions {
+    justify-content: flex-start;
+  }
 }
 </style>

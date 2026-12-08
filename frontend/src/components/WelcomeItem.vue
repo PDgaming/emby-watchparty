@@ -7,81 +7,57 @@
       <h3>
         <slot name="heading"></slot>
       </h3>
-      <slot></slot>
+      <div class="body">
+        <slot></slot>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
 .item {
-  margin-top: 2rem;
   display: flex;
-  position: relative;
+  gap: var(--space-md);
+  align-items: flex-start;
+  padding: var(--space-md);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
 }
 
 .details {
   flex: 1;
-  margin-left: 1rem;
+  min-width: 0;
 }
 
 i {
-  display: flex;
+  display: grid;
   place-items: center;
-  place-content: center;
-  width: 32px;
-  height: 32px;
-
-  color: var(--text-secondary);
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  color: var(--accent-primary);
+  background: var(--accent-primary-dim);
+  border: 1px solid rgba(34, 211, 238, 0.18);
+  border-radius: 12px;
 }
 
 h3 {
-  font-size: 1.2rem;
-  font-weight: 500;
-  margin-bottom: 0.4rem;
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
   color: var(--text-primary);
 }
 
-@media (min-width: 1024px) {
+.body {
+  color: var(--text-secondary);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+@media (max-width: 640px) {
   .item {
-    margin-top: 0;
-    padding: 0.4rem 0 1rem calc(var(--section-gap) / 2);
-  }
-
-  i {
-    top: calc(50% - 25px);
-    left: -26px;
-    position: absolute;
-    border: 1px solid var(--border-default);
-    background: var(--bg-secondary);
-    border-radius: 8px;
-    width: 50px;
-    height: 50px;
-  }
-
-  .item:before {
-    content: ' ';
-    border-left: 1px solid var(--border-default);
-    position: absolute;
-    left: 0;
-    bottom: calc(50% + 25px);
-    height: calc(50% - 25px);
-  }
-
-  .item:after {
-    content: ' ';
-    border-left: 1px solid var(--border-default);
-    position: absolute;
-    left: 0;
-    top: calc(50% + 25px);
-    height: calc(50% - 25px);
-  }
-
-  .item:first-of-type:before {
-    display: none;
-  }
-
-  .item:last-of-type:after {
-    display: none;
+    padding: var(--space-sm) var(--space-md);
   }
 }
 </style>

@@ -1068,5 +1068,12 @@ onUnmounted(() => {
   .section-grid { grid-template-columns: 1fr; }
 }
 .tagline { font-style: italic; }
-@media (max-width: 640px) { .detail-hero { grid-template-columns: 1fr; } .detail-poster { max-width: 14rem; } }
+@media (max-width: 900px) { .detail-hero { grid-template-columns: 1fr; } .detail-poster { max-width: 16rem; } }
+@media (max-width: 640px) {
+  .detail-hero { grid-template-columns: 1fr; }
+  .detail-poster { max-width: 12rem; }
+  .detail-actions { flex-direction: column; align-items: stretch; }
+  .detail-actions .btn { width: 100%; justify-content: center; }
+  .episode-row { grid-template-columns: 1fr; }
+}
 </style>

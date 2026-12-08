@@ -63,19 +63,24 @@ const links = computed(() => [
 </script>
 
 <template>
-  <div class="version-page">
+  <div class="version-page page-shell">
     <header class="version-header">
-      <h1>Emby Watch Party</h1>
-      <p>{{ t('interface.version.version_information') }}</p>
-      <LanguageSelector />
+      <div class="version-header-top">
+        <div>
+          <p class="eyebrow">Emby Watch Party</p>
+          <h1>{{ t('interface.version.version_information') }}</h1>
+        </div>
+        <LanguageSelector />
+      </div>
+      <p class="version-subtitle">Build details, licenses, and community links.</p>
     </header>
 
     <div class="version-grid">
       <!-- Version Info -->
-      <div class="version-card card">
+      <div class="version-card card version-card-highlight">
         <h2 class="card-title">{{ t('interface.version.current_version') }}</h2>
-        <div class="version-number">v{{ version.current_version }}</div>
-        <div class="version-codename">"{{ version.codename }}"</div>
+        <div class="version-number">v{{ version.current_version || '...' }}</div>
+        <div class="version-codename" v-if="version.codename">"{{ version.codename }}"</div>
         <div class="update-status">
           <span v-if="checkStatus === 'loading'" class="update-badge badge-checking">{{ t('interface.version.checking_for_updates') }}</span>
           <span v-else-if="version.update_available" class="update-badge badge-update"> {{ t('interface.version.update_available') }} <a :href="version.release_url || '#'" target="_blank" rel="noopener">v{{ version.latest_version }}</a>
@@ -86,24 +91,26 @@ const links = computed(() => [
       </div>
 
       <!-- Software & Licenses -->
-      <div class="version-card card">
+      <div class="version-card card version-card-wide">
         <h2 class="card-title">{{ t('interface.version.software_licenses') }}</h2>
         <p class="license-intro"> {{ t('interface.version.emby_watch_party_is_open_source_under_the') }} <strong>{{ t('interface.version.mit_license') }}</strong>
         </p>
-        <table class="deps-table">
-          <thead>
-            <tr>
-              <th>{{ t('interface.version.package') }}</th>
-              <th>{{ t('interface.version.license') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="dep in dependencies" :key="dep.name">
-              <td><a :href="dep.url" target="_blank" rel="noopener">{{ dep.name }}</a></td>
-              <td><span class="license-badge">{{ dep.license }}</span></td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="scroll-x table-wrap">
+          <table class="deps-table">
+            <thead>
+              <tr>
+                <th>{{ t('interface.version.package') }}</th>
+                <th>{{ t('interface.version.license') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="dep in dependencies" :key="dep.name">
+                <td><a :href="dep.url" target="_blank" rel="noopener">{{ dep.name }}</a></td>
+                <td><span class="license-badge">{{ dep.license }}</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <!-- Special Thanks -->
@@ -112,7 +119,7 @@ const links = computed(() => [
         <ul class="thanks-list">
           <li v-for="person in thanks" :key="person.name">
             <a :href="person.url" target="_blank" rel="noopener">{{ person.name }}</a>
-            <span> -- {{ person.desc }}</span>
+            <span class="thanks-desc">{{ person.desc }}</span>
           </li>
         </ul>
       </div>
@@ -130,7 +137,7 @@ const links = computed(() => [
             class="support-link"
           >
             <span class="link-icon">{{ link.icon }}</span>
-            <div>
+            <div class="min-w-0">
               <div class="link-label">{{ link.label }}</div>
               <div class="link-desc">{{ link.desc }}</div>
             </div>
@@ -147,14 +154,29 @@ const links = computed(() => [
 
 <style scoped>
 .version-page {
-  max-width: 800px;
-  margin: 0 auto;
-  padding: var(--space-xl);
+  min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .version-header {
-  text-align: center;
   margin-bottom: var(--space-xl);
+}
+
+.version-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.eyebrow {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+  margin-bottom: var(--space-xs);
 }
 
 .version-header h1 {
@@ -164,18 +186,31 @@ const links = computed(() => [
   background-clip: text;
 }
 
-.version-header p {
+.version-subtitle {
   color: var(--text-secondary);
-  margin-top: var(--space-xs);
+  margin-top: var(--space-sm);
 }
 
 .version-grid {
   display: grid;
-  gap: var(--space-md);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-lg);
+  align-items: stretch;
 }
 
 .version-card {
   padding: var(--space-lg);
+  min-width: 0;
+}
+
+.version-card-highlight {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.version-card-wide {
+  grid-column: span 1;
 }
 
 .card-title {
@@ -187,7 +222,7 @@ const links = computed(() => [
 }
 
 .version-number {
-  font-size: 2.2rem;
+  font-size: clamp(1.8rem, 4vw, 2.4rem);
   font-weight: 700;
   font-family: var(--font-mono);
   color: var(--text-primary);
@@ -209,6 +244,9 @@ const links = computed(() => [
   padding: 0.3rem 0.85rem;
   border-radius: var(--radius-full);
   font-size: 0.85rem;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }
 
 .badge-checking {
@@ -250,14 +288,135 @@ const links = computed(() => [
   color: var(--text-primary);
 }
 
+.table-wrap {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
 .deps-table {
   width: 100%;
+  min-width: 320px;
   border-collapse: collapse;
   font-size: 0.9rem;
 }
 
 .deps-table th {
   text-align: left;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.deps-table td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.deps-table tr:last-child td {
+  border-bottom: none;
+}
+
+.license-badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: var(--radius-full);
+  font-size: 0.75rem;
+  background: var(--accent-primary-dim);
+  color: var(--accent-primary);
+  white-space: nowrap;
+}
+
+/* Thanks */
+.thanks-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+}
+
+.thanks-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.thanks-desc {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+/* Support links */
+.support-links {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.support-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: 0.8rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  color: var(--text-primary);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+  min-width: 0;
+}
+
+.support-link:hover {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.link-icon {
+  font-size: 1.25rem;
+  width: 2rem;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.link-label {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.link-desc {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  margin-top: 0.1rem;
+}
+
+.back-nav {
+  margin-top: var(--space-xl);
+  display: flex;
+  justify-content: flex-start;
+}
+
+@media (max-width: 900px) {
+  .version-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .version-card {
+    padding: var(--space-md);
+  }
+  .support-link {
+    align-items: flex-start;
+  }
+}
+</style>
   padding: var(--space-sm);
   color: var(--accent-primary);
   border-bottom: 1px solid var(--border-default);

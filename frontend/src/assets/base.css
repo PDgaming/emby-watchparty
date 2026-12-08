@@ -97,6 +97,18 @@
   padding: 0;
 }
 
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+img,
+video {
+  height: auto;
+}
+
 html {
   font-size: clamp(14px, 0.85vw + 8px, 18px);
   -webkit-text-size-adjust: 100%;
@@ -139,6 +151,58 @@ body::before {
 #app {
   position: relative;
   z-index: 1;
+  min-width: 0;
+}
+
+/* ─── Layout primitives ─── */
+.page-shell {
+  width: min(100%, var(--page-max));
+  margin: 0 auto;
+  padding: max(var(--space-xl), var(--safe-top))
+    max(var(--space-xl), var(--safe-right))
+    max(var(--space-xl), var(--safe-bottom))
+    max(var(--space-xl), var(--safe-left));
+}
+
+.page-shell-wide {
+  width: min(100%, var(--content-max));
+}
+
+.section-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.toolbar-row > * {
+  min-width: 0;
+}
+
+.surface-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.scroll-x {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  min-width: 0;
+}
+
+.min-w-0 {
+  min-width: 0;
 }
 
 /* ─── Typography ─── */

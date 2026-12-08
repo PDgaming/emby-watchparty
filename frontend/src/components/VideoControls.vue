@@ -506,43 +506,46 @@ onMounted(() => {
 
 <template>
   <div class="video-controls">
-    <div class="control-group" v-if="versions.length > 1">
-      <label for="version-select">{{ t('library.version') }}</label>
-      <select id="version-select" v-model="selectedVersion" @change="onVersionChange">
-        <option v-for="version in versions" :key="version.id" :value="version.id">{{ version.name }}</option>
-      </select>
-    </div>
-    <div class="control-group" v-if="audioTracks.length">
-      <label for="audio-select">{{ t('library.audio') }}</label>
-      <select id="audio-select" v-model="selectedAudio" @change="onAudioChange">
-        <option v-for="track in audioTracks" :key="track.index" :value="track.index">
-          {{ formatAudioLabel(track) }}
-        </option>
-      </select>
+    <div class="controls-main">
+      <div class="control-group" v-if="versions.length > 1">
+        <label for="version-select">{{ t('library.version') }}</label>
+        <select id="version-select" v-model="selectedVersion" @change="onVersionChange">
+          <option v-for="version in versions" :key="version.id" :value="version.id">{{ version.name }}</option>
+        </select>
+      </div>
+      <div class="control-group" v-if="audioTracks.length">
+        <label for="audio-select">{{ t('library.audio') }}</label>
+        <select id="audio-select" v-model="selectedAudio" @change="onAudioChange">
+          <option v-for="track in audioTracks" :key="track.index" :value="track.index">
+            {{ formatAudioLabel(track) }}
+          </option>
+        </select>
+      </div>
+
+      <div class="control-group" v-if="subtitleTracks.length">
+        <label for="subtitle-select">{{ t('library.subtitles') }}</label>
+        <select id="subtitle-select" v-model="selectedSubtitle" @change="onSubtitleChange">
+          <option :value="-1">{{ t('library.none') }}</option>
+          <option v-for="track in subtitleTracks" :key="track.index" :value="track.index">
+            {{ formatSubtitleLabel(track) }}
+          </option>
+        </select>
+      </div>
+
+      <div class="control-group" v-if="qualityOptions.length">
+        <label for="quality-select">{{ t('library.quality') }}</label>
+        <select id="quality-select" v-model="selectedQuality" @change="onQualityChange">
+          <option v-for="option in qualityOptions" :key="option.id" :value="option.id">
+            {{ qualityLabel(option) }}
+          </option>
+        </select>
+      </div>
     </div>
 
-    <div class="control-group" v-if="subtitleTracks.length">
-      <label for="subtitle-select">{{ t('library.subtitles') }}</label>
-      <select id="subtitle-select" v-model="selectedSubtitle" @change="onSubtitleChange">
-        <option :value="-1">{{ t('library.none') }}</option>
-        <option v-for="track in subtitleTracks" :key="track.index" :value="track.index">
-          {{ formatSubtitleLabel(track) }}
-        </option>
-      </select>
-    </div>
-
-    <div class="control-group" v-if="qualityOptions.length">
-      <label for="quality-select">{{ t('library.quality') }}</label>
-      <select id="quality-select" v-model="selectedQuality" @change="onQualityChange">
-        <option v-for="option in qualityOptions" :key="option.id" :value="option.id">
-          {{ qualityLabel(option) }}
-        </option>
-      </select>
-    </div>
-
-    <button
-      v-if="bingeVisible && bingeAvailable"
-      class="binge-btn"
+    <div class="controls-side">
+      <button
+        v-if="bingeVisible && bingeAvailable"
+        class="binge-btn"
       :class="{ active: bingeActive }"
       :title="bingeActive ? t('library.binge_watch_on_auto_advance_enabled_click_to_turn_off') : t('library.binge_watch_off_click_to_auto_play_the_next_episode_when_this_one_ends')"
       @click="emit('toggle-binge')"
@@ -581,35 +584,53 @@ onMounted(() => {
           <button class="seek-cancel" @click="closeSeekPopover">{{ t('library.cancel') }}</button>
         </div>
       </div>
-    </div>
+      </div>
 
-    <button v-show="showIntroButton" class="skip-intro-btn" @click="onSkipIntro">
-      {{ t('library.skip_intro') }}
-    </button>
+      <button v-show="showIntroButton" class="skip-intro-btn" @click="onSkipIntro">
+        {{ t('library.skip_intro') }}
+      </button>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .video-controls {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.5rem 0.75rem;
-  /* Match the topbar / library / chat glass treatment so the strip
-     reads as part of the same surface stack. The blur over the body
-     gradient lets the atmospheric cyan/magenta bleed through subtly. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.75rem 1rem;
+  padding: 0.75rem;
   background: rgba(11, 14, 28, 0.55);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--border-subtle);
   border-top: none;
+}
+
+.controls-main {
+  display: flex;
+  align-items: end;
+  gap: 0.75rem 1rem;
   flex-wrap: wrap;
+  min-width: 0;
+}
+
+.controls-side {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 
 .control-group {
   display: flex;
-  align-items: center;
-  gap: 0.4rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-width: 140px;
+  flex: 1 1 160px;
 }
 
 .control-group label {
@@ -622,38 +643,29 @@ onMounted(() => {
    12px because the strip is dense, but the focus ring + colour palette
    inherit from base.css. */
 .control-group select {
-  padding: 5px 24px 5px 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 28px 8px 10px;
   font-size: 12px;
   border-radius: 8px;
   background-position: right 6px center;
 }
 
 .jump-group {
-  margin-left: auto;
   display: flex;
   gap: 6px;
   align-items: center;
-  /* Anchor for the absolute-positioned seek popover so it floats
-     above the strip relative to this row, not the viewport. */
+  flex-wrap: wrap;
   position: relative;
 }
 
-/* When the binge button is in the strip it takes the right-anchor;
-   the jump-group sits inline next to it without re-pushing right. */
-.binge-btn + .jump-group {
-  margin-left: 0;
-}
-
-/* Binge button sits between the dropdowns and the jump-group, pushed
-   right by margin-left:auto so it's anchored to the right side of the
-   strip together with Jump/Skip. Active state gets the cyan-magenta
-   gradient that's used for the LIVE badge -- "currently armed". */
+/* Binge button sits between the dropdowns and the jump-group. Active state gets
+   the cyan-magenta gradient used for the LIVE badge. */
 .binge-btn {
-  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 12px;
+  padding: 8px 12px;
   background: var(--bg-surface);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
@@ -665,6 +677,7 @@ onMounted(() => {
   text-transform: uppercase;
   cursor: pointer;
   transition: background var(--transition-fast), border-color var(--transition-fast);
+  white-space: nowrap;
 }
 
 .binge-btn:hover {
@@ -727,7 +740,8 @@ onMounted(() => {
   position: absolute;
   bottom: calc(100% + 8px);
   right: 0;
-  min-width: 260px;
+  width: min(320px, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
   background: var(--bg-secondary, #181820);
   border: 1px solid var(--border-subtle);
   border-radius: 10px;
@@ -862,3 +876,26 @@ onMounted(() => {
   box-shadow: 0 0 18px var(--accent-primary-glow);
 }
 </style>
+
+@media (max-width: 1100px) {
+  .video-controls {
+    grid-template-columns: 1fr;
+  }
+  .controls-side {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .control-group {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .jump-group {
+    width: 100%;
+  }
+  .seek-popover {
+    right: auto;
+    left: 0;
+  }
+}

@@ -1104,8 +1104,22 @@ onUnmounted(() => {
 .panel-header {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.75rem;
   margin-bottom: 1rem;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding-bottom: 0.75rem;
+  background: linear-gradient(180deg, rgba(11, 14, 28, 0.96) 72%, rgba(11, 14, 28, 0));
+}
+
+.library-home-heading h2 {
+  margin: 0;
+}
+.library-home-heading p {
+  margin: 0.2rem 0 0;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
 }
 
 .breadcrumbs {
@@ -1205,13 +1219,13 @@ onUnmounted(() => {
    panel; the panel's own padding takes care of breathing room. */
 .alphabet-bar {
   position: sticky;
-  top: 0;
+  top: 5.5rem;
   display: grid;
   grid-auto-flow: row;
   grid-auto-rows: minmax(0, 1fr);
   align-items: center;
   gap: clamp(0px, 0.15dvh, 1px);
-  height: min(467px, calc(100dvh - 200px));
+  height: min(467px, calc(100dvh - 220px));
   min-height: 0;
   padding: 4px 2px;
   background: var(--bg-surface);
@@ -1506,12 +1520,19 @@ onUnmounted(() => {
 .library-tools {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
   align-items: start;
   margin-bottom: 1rem;
 }
-
-.library-tools select { margin-left: .35rem; }
+.library-tools label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+.library-tools select { margin-left: 0; }
 
 @media (min-width: 761px) and (max-height: 600px) {
   .alphabet-bar {
@@ -1534,7 +1555,10 @@ onUnmounted(() => {
   }
 
   .panel-header {
+    position: static;
     margin-bottom: var(--space-sm);
+    padding-bottom: 0;
+    background: none;
   }
 
   .search-bar input {
@@ -1547,29 +1571,37 @@ onUnmounted(() => {
   }
 
   .library-content {
-    gap: 6px;
+    flex-direction: column;
+    gap: var(--space-sm);
   }
 
   .items-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.5rem;
+    order: 2;
   }
 
   .alphabet-bar {
-    right: 0;
-    height: min(521px, calc(100dvh - 180px - env(safe-area-inset-top)));
-    max-height: none;
-    overflow: hidden;
-    scrollbar-width: none;
-  }
-
-  .alphabet-bar::-webkit-scrollbar {
-    display: none;
+    order: 1;
+    position: static;
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 2px;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 6px;
+    scrollbar-width: thin;
   }
 
   .alphabet-letter {
-    width: 20px;
-    height: 100%;
+    width: 28px;
+    height: 28px;
+    flex: 0 0 auto;
+    font-size: 11px;
   }
 }
 
