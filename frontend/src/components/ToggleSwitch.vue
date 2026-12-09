@@ -17,59 +17,14 @@ defineProps<{ label: string }>()
 </script>
 
 <template>
-  <label class="toggle">
+  <label class="relative inline-flex cursor-pointer">
     <!-- role="switch" rather than the default checkbox semantics: this is an
          on/off control, and screen readers then say "on"/"off" instead of
          "checked"/"not checked". It stays a real checkbox input so the
          keyboard behaviour and :checked styling below are the browser's. -->
-    <input type="checkbox" role="switch" :aria-label="label" v-model="model" />
-    <span class="toggle-track">
-      <span class="toggle-knob" />
+    <input class="peer absolute opacity-0 w-0 h-0" type="checkbox" role="switch" :aria-label="label" v-model="model" />
+    <span class="w-10 h-[22px] bg-[var(--bg-surface)] border border-[var(--border-default)] rounded-full transition-all duration-150 flex items-center p-[2px] peer-checked:bg-[var(--accent-primary-dim)] peer-checked:border-accent">
+      <span class="w-4 h-4 bg-text-muted rounded-full transition-all duration-150 peer-checked:translate-x-[18px] peer-checked:bg-accent" />
     </span>
   </label>
 </template>
-
-<style scoped>
-.toggle {
-  position: relative;
-  display: inline-flex;
-  cursor: pointer;
-}
-
-.toggle input {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.toggle-track {
-  width: 40px;
-  height: 22px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-full);
-  transition: all var(--transition-fast);
-  display: flex;
-  align-items: center;
-  padding: 2px;
-}
-
-.toggle input:checked + .toggle-track {
-  background: var(--accent-primary-dim);
-  border-color: var(--accent-primary);
-}
-
-.toggle-knob {
-  width: 16px;
-  height: 16px;
-  background: var(--text-muted);
-  border-radius: 50%;
-  transition: all var(--transition-fast);
-}
-
-.toggle input:checked + .toggle-track .toggle-knob {
-  transform: translateX(18px);
-  background: var(--accent-primary);
-}
-</style>

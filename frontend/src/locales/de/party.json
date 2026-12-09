@@ -118,5 +118,18 @@
   "subtitles": "Untertitel",
   "forced": "[Erzwungen]",
   "external": "[Extern]",
-  "locked_login_emby": "Eine Anmeldung bei {provider} ist nötig, bevor jemand die Bibliothek durchsuchen kann. Jedes Party-Mitglied kann das übernehmen."
+  "locked_login_emby": "Eine Anmeldung bei {provider} ist nötig, bevor jemand die Bibliothek durchsuchen kann. Jedes Party-Mitglied kann das übernehmen.",
+  "player_play": "Wiedergeben",
+  "player_pause": "Pause",
+  "player_mute": "Stummschalten",
+  "player_unmute": "Ton einschalten",
+  "player_enter_fullscreen": "Vollbild",
+  "player_exit_fullscreen": "Vollbild beenden",
+  "player_playback_speed": "Wiedergabegeschwindigkeit",
+  "player_seek": "Springen",
+  "player_volume": "Lautstärke",
+  "player_buffering": "Puffern…",
+  "player_now_playing": "Läuft gerade",
+  "player_back_10_seconds": "10 Sekunden zurück",
+  "player_forward_10_seconds": "10 Sekunden vor"
 }

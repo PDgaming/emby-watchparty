@@ -43,78 +43,17 @@ const progressText = computed(() => {
 </script>
 
 <template>
-  <div v-if="party.pendingVote && party.pendingVote.isPending" class="waiting-room">
-    <div class="waiting-content">
-      <div class="spinner"></div>
-      <h2>{{ t('interface.join_waiting_room.waiting_for_party_approval') }}</h2>
-      <p class="explain"> {{ t('interface.join_waiting_room.your_request_to_join_is_being_reviewed_the_party_will_decide_whether_to_restart_') }} </p>
+  <div v-if="party.pendingVote && party.pendingVote.isPending" class="fixed inset-0 bg-bg-deep flex items-center justify-center z-[9500]">
+    <div class="text-center max-w-[440px] p-10 text-text-primary">
+      <div class="w-16 h-16 border-4 border-white/10 border-t-accent rounded-full animate-[spin_0.9s_linear_infinite] mx-auto mb-6"></div>
+      <h2 class="m-0 mb-3 text-2xl">{{ t('interface.join_waiting_room.waiting_for_party_approval') }}</h2>
+      <p class="m-0 mb-6 text-text-secondary text-[0.95rem] leading-[1.5]"> {{ t('interface.join_waiting_room.your_request_to_join_is_being_reviewed_the_party_will_decide_whether_to_restart_') }} </p>
 
-      <I18nT keypath="interface.join_waiting_room.timer" :i18n="translationComposer" tag="div" class="timer">
-        <template #time><strong>{{ timerLabel }}</strong></template>
+      <I18nT keypath="interface.join_waiting_room.timer" :i18n="translationComposer" tag="div" class="text-base text-accent mb-2">
+        <template #time><strong class="font-mono text-[1.2rem]">{{ timerLabel }}</strong></template>
       </I18nT>
 
-      <div class="progress">{{ progressText }}</div>
+      <div class="text-[0.9rem] text-text-muted">{{ progressText }}</div>
     </div>
   </div>
 </template>
-
-<style scoped>
-.waiting-room {
-  position: fixed;
-  inset: 0;
-  background: var(--bg-deep);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9500;
-}
-
-.waiting-content {
-  text-align: center;
-  max-width: 440px;
-  padding: 40px;
-  color: var(--text-primary);
-}
-
-.spinner {
-  width: 64px;
-  height: 64px;
-  border: 4px solid rgba(255, 255, 255, 0.1);
-  border-top-color: var(--accent-primary);
-  border-radius: 50%;
-  animation: spin 0.9s linear infinite;
-  margin: 0 auto 24px;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-h2 {
-  margin: 0 0 12px;
-  font-size: 1.5rem;
-}
-
-.explain {
-  margin: 0 0 24px;
-  color: var(--text-secondary);
-  font-size: 0.95rem;
-  line-height: 1.5;
-}
-
-.timer {
-  font-size: 1rem;
-  color: var(--accent-primary);
-  margin-bottom: 8px;
-}
-
-.timer strong {
-  font-family: var(--font-mono);
-  font-size: 1.2rem;
-}
-
-.progress {
-  font-size: 0.9rem;
-  color: var(--text-muted);
-}
-</style>

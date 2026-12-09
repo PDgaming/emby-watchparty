@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import Hls from 'hls.js'
+import { t } from '@/i18n'
 import { usePartyStore } from '@/stores/party'
 
 const party = usePartyStore()
@@ -29,8 +30,344 @@ const emit = defineEmits<{
 }>()
 
 const videoEl = ref<HTMLVideoElement | null>(null)
+const rootEl = ref<HTMLElement | null>(null)
+const speedRootEl = ref<HTMLElement | null>(null)
+const volumeGroupEl = ref<HTMLElement | null>(null)
 const isBuffering = ref(false)
 const isSyncing = ref(false)
+
+// ─── Custom chrome state ────────────────────────────────────────────
+// The native controls cannot be themed, so the player owns a small set
+// of refs that mirror the media element and drive the glass control bar.
+const isPlaying = ref(false)
+const currentTime = ref(0)
+const duration = ref(0)
+const bufferedPercent = ref(0)
+const volume = ref(1)
+const isMuted = ref(false)
+const isFullscreen = ref(false)
+const controlsVisible = ref(true)
+const isScrubbing = ref(false)
+const speedMenuOpen = ref(false)
+const playbackRate = ref(1)
+const volumePopoverOpen = ref(false)
+const volumeDragging = ref(false)
+
+const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2]
+const CONTROLS_HIDE_DELAY = 2600
+const VOLUME_POPOVER_GRACE = 160
+let hideTimer: ReturnType<typeof setTimeout> | null = null
+let volumeCloseTimer: ReturnType<typeof setTimeout> | null = null
+
+const hasDuration = computed(() => Number.isFinite(duration.value) && duration.value > 0)
+const progressPercent = computed(() => {
+  if (!hasDuration.value) return 0
+  return Math.min(100, Math.max(0, (currentTime.value / duration.value) * 100))
+})
+const volumePercent = computed(() => (isMuted.value ? 0 : volume.value * 100))
+const timelineStyle = computed(() => ({
+  '--progress': `${progressPercent.value}%`,
+  '--buffered': `${Math.max(progressPercent.value, bufferedPercent.value)}%`,
+}))
+const currentTimeLabel = computed(() => formatTime(currentTime.value))
+const durationLabel = computed(() => (hasDuration.value ? formatTime(duration.value) : '0:00'))
+
+function formatTime(value: number): string {
+  if (!Number.isFinite(value) || value < 0) return '0:00'
+  const total = Math.floor(value)
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const seconds = total % 60
+  const pad = (part: number) => part.toString().padStart(2, '0')
+  return hours > 0 ? `${hours}:${pad(minutes)}:${pad(seconds)}` : `${minutes}:${pad(seconds)}`
+}
+
+function updateBuffered() {
+  const video = videoEl.value
+  const ranges = video?.buffered
+  if (!video || !ranges || !ranges.length || !hasDuration.value) return
+  let end = 0
+  for (let index = 0; index < ranges.length; index += 1) {
+    const start = ranges.start(index)
+    const rangeEnd = ranges.end(index)
+    if (start <= video.currentTime + 0.5 && video.currentTime <= rangeEnd + 0.5) {
+      end = rangeEnd
+      break
+    }
+  }
+  if (!end) end = ranges.end(ranges.length - 1)
+  bufferedPercent.value = Math.min(100, Math.max(0, (end / duration.value) * 100))
+}
+
+function syncFromVideo() {
+  const video = videoEl.value
+  if (!video) return
+  if (!isScrubbing.value) currentTime.value = video.currentTime
+  duration.value = Number.isFinite(video.duration) ? video.duration : 0
+  volume.value = video.volume
+  isMuted.value = video.muted || video.volume === 0
+  playbackRate.value = video.playbackRate || 1
+  isPlaying.value = !video.paused && !video.ended
+  updateBuffered()
+}
+
+// ─── Control visibility ─────────────────────────────────────────────
+function clearHideTimer() {
+  if (hideTimer) {
+    clearTimeout(hideTimer)
+    hideTimer = null
+  }
+}
+
+function scheduleHide() {
+  clearHideTimer()
+  if (!isPlaying.value || isScrubbing.value || speedMenuOpen.value || volumePopoverOpen.value) return
+  hideTimer = setTimeout(() => {
+    hideTimer = null
+    if (isPlaying.value && !isScrubbing.value && !speedMenuOpen.value && !volumePopoverOpen.value) {
+      controlsVisible.value = false
+    }
+  }, CONTROLS_HIDE_DELAY)
+}
+
+function showControls() {
+  controlsVisible.value = true
+  if (isPlaying.value) scheduleHide()
+}
+
+// ─── Playback actions ───────────────────────────────────────────────
+function togglePlay() {
+  const video = videoEl.value
+  if (!video) return
+  showControls()
+  if (video.paused || video.ended) {
+    video.play().catch(() => {
+      emit('autoplay-blocked')
+    })
+  } else {
+    video.pause()
+  }
+}
+
+function onVideoClick() {
+  togglePlay()
+}
+
+function toggleMute() {
+  const video = videoEl.value
+  if (!video) return
+  if (video.muted || video.volume === 0) {
+    video.muted = false
+    if (video.volume === 0) video.volume = 1
+  } else {
+    video.muted = true
+  }
+  syncFromVideo()
+}
+
+function onVolumeInput(event: Event) {
+  const video = videoEl.value
+  if (!video) return
+  const value = Number((event.target as HTMLInputElement).value)
+  video.volume = Math.min(1, Math.max(0, value))
+  video.muted = video.volume === 0
+  syncFromVideo()
+}
+
+function seekTo(seconds: number) {
+  const video = videoEl.value
+  if (!video || !Number.isFinite(seconds)) return
+  const max = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : seconds
+  video.currentTime = Math.max(0, Math.min(seconds, max))
+  currentTime.value = video.currentTime
+  showControls()
+}
+
+function seekBy(seconds: number) {
+  const video = videoEl.value
+  if (!video) return
+  seekTo(video.currentTime + seconds)
+}
+
+function onTimelineInput(event: Event) {
+  const value = Number((event.target as HTMLInputElement).value)
+  seekTo(value)
+}
+
+function onScrubStart() {
+  isScrubbing.value = true
+  clearHideTimer()
+  controlsVisible.value = true
+}
+
+function onScrubEnd() {
+  isScrubbing.value = false
+  scheduleHide()
+}
+
+// ─── Fullscreen + speed menu ────────────────────────────────────────
+async function toggleFullscreen() {
+  const root = rootEl.value
+  if (!root) return
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen()
+      return
+    }
+    if (root.requestFullscreen) {
+      await root.requestFullscreen()
+      return
+    }
+    const video = videoEl.value as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null
+    video?.webkitEnterFullscreen?.()
+  } catch {
+    // Fullscreen can be denied by browser policy; keep the player usable.
+  }
+}
+
+function onFullscreenChange() {
+  isFullscreen.value = document.fullscreenElement === rootEl.value
+  showControls()
+}
+
+function toggleSpeedMenu() {
+  speedMenuOpen.value = !speedMenuOpen.value
+  showControls()
+}
+
+function setPlaybackRate(rate: number) {
+  const video = videoEl.value
+  if (video) video.playbackRate = rate
+  playbackRate.value = rate
+  speedMenuOpen.value = false
+  showControls()
+}
+
+function onDocumentPointerDown(event: PointerEvent) {
+  if (speedMenuOpen.value && speedRootEl.value && !speedRootEl.value.contains(event.target as Node)) {
+    speedMenuOpen.value = false
+  }
+}
+
+// ─── Volume popover ─────────────────────────────────────────────────
+// The flyout is state-driven rather than CSS :focus-within so that a
+// mouse click cannot pin it open forever: it closes on focus loss, on
+// pointer leave, and whenever the rest of the chrome hides.
+function clearVolumeCloseTimer() {
+  if (volumeCloseTimer) {
+    clearTimeout(volumeCloseTimer)
+    volumeCloseTimer = null
+  }
+}
+
+function openVolumePopover() {
+  clearVolumeCloseTimer()
+  volumePopoverOpen.value = true
+}
+
+function closeVolumePopover() {
+  clearVolumeCloseTimer()
+  volumeDragging.value = false
+  volumePopoverOpen.value = false
+  scheduleHide()
+}
+
+function scheduleVolumeClose() {
+  clearVolumeCloseTimer()
+  if (volumeDragging.value) return
+  volumeCloseTimer = setTimeout(() => {
+    volumeCloseTimer = null
+    if (volumeDragging.value) return
+    const group = volumeGroupEl.value
+    const active = document.activeElement
+    // Mouse focus on a range input is invisible once the flyout is gone, so
+    // release it and give keyboard shortcuts (Space, arrows) back to the player.
+    if (group && active instanceof HTMLElement && group.contains(active) && !active.matches(':focus-visible')) {
+      active.blur()
+    }
+    volumePopoverOpen.value = false
+    scheduleHide()
+  }, VOLUME_POPOVER_GRACE)
+}
+
+function onVolumePointerDown() {
+  volumeDragging.value = true
+  openVolumePopover()
+}
+
+function onVolumePointerUp() {
+  volumeDragging.value = false
+  if (!volumeGroupEl.value?.matches(':hover')) scheduleVolumeClose()
+}
+
+function onVolumeFocusOut(event: FocusEvent) {
+  const group = volumeGroupEl.value
+  if (!group) return
+  const next = event.relatedTarget as Node | null
+  if (next && group.contains(next)) return
+  // While the pointer still rests on the control, hover keeps it visible.
+  if (group.matches(':hover')) return
+  closeVolumePopover()
+}
+
+// ─── Keyboard shortcuts ─────────────────────────────────────────────
+function onKeydown(event: KeyboardEvent) {
+  const target = event.target as HTMLElement | null
+  if (target?.closest('button, a, input, textarea, select, [contenteditable="true"]')) return
+
+  const key = event.key.toLowerCase()
+  if (key === ' ' || key === 'spacebar' || key === 'k') {
+    event.preventDefault()
+    togglePlay()
+  } else if (event.key === 'ArrowLeft') {
+    event.preventDefault()
+    seekBy(-10)
+  } else if (event.key === 'ArrowRight') {
+    event.preventDefault()
+    seekBy(10)
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    const video = videoEl.value
+    if (video) {
+      video.volume = Math.min(1, video.volume + 0.05)
+      video.muted = false
+      syncFromVideo()
+    }
+  } else if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    const video = videoEl.value
+    if (video) {
+      video.volume = Math.max(0, video.volume - 0.05)
+      syncFromVideo()
+    }
+  } else if (key === 'm') {
+    event.preventDefault()
+    toggleMute()
+  } else if (key === 'f') {
+    event.preventDefault()
+    void toggleFullscreen()
+  } else if (key === 'home') {
+    event.preventDefault()
+    seekTo(0)
+  } else if (key === 'end') {
+    event.preventDefault()
+    if (hasDuration.value) seekTo(duration.value)
+  }
+}
+
+watch(isPlaying, (playing) => {
+  if (playing) {
+    scheduleHide()
+  } else {
+    clearHideTimer()
+    controlsVisible.value = true
+  }
+})
+
+watch([isScrubbing, speedMenuOpen], () => {
+  if (isScrubbing.value || speedMenuOpen.value) clearHideTimer()
+  else scheduleHide()
+})
 
 let hls: Hls | null = null
 
@@ -197,10 +534,12 @@ function emitReadyOnce() {
 }
 
 function onPlay() {
+  isPlaying.value = true
   if (!isSyncing.value) emit('play')
 }
 
 function onPause() {
+  isPlaying.value = false
   if (!isSyncing.value) emit('pause')
 }
 
@@ -213,12 +552,14 @@ function onSeeked() {
 }
 
 function onTimeupdate() {
+  syncFromVideo()
   if (!isSyncing.value && videoEl.value) {
     emit('timeupdate', videoEl.value.currentTime)
   }
 }
 
 function onEnded() {
+  isPlaying.value = false
   emit('ended')
 }
 
@@ -228,10 +569,32 @@ function onWaiting() {
 
 function onCanPlay() {
   isBuffering.value = false
+  syncFromVideo()
   // Safety net: if MANIFEST_PARSED fired before listeners were attached
   // (or for whatever reason didn't emit), ensure ready is signaled when
   // the video element reaches HAVE_FUTURE_DATA
   emitReadyOnce()
+}
+
+function onLoadedMetadata() {
+  syncFromVideo()
+}
+
+function onPlaying() {
+  isBuffering.value = false
+  isPlaying.value = true
+}
+
+function onProgress() {
+  updateBuffered()
+}
+
+function onVolumeChange() {
+  syncFromVideo()
+}
+
+function onRateChange() {
+  syncFromVideo()
 }
 
 watch(
@@ -260,6 +623,8 @@ watch(
 )
 
 onMounted(() => {
+  document.addEventListener('fullscreenchange', onFullscreenChange)
+  document.addEventListener('pointerdown', onDocumentPointerDown)
   if (props.streamUrl) {
     attachStream(props.streamUrl)
   }
@@ -267,6 +632,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   isSyncing.value = true
+  clearHideTimer()
+  clearVolumeCloseTimer()
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
+  document.removeEventListener('pointerdown', onDocumentPointerDown)
   destroyHls()
   const video = videoEl.value
   if (video?.hasAttribute('src')) {
@@ -279,12 +648,100 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
 </script>
 
 <template>
-  <div class="video-player">
-    <video id="videoElement" ref="videoEl" :title="title" controls playsinline @play="onPlay" @pause="onPause"
+  <div ref="rootEl" class="video-player" :class="{
+    'is-idle': !controlsVisible,
+    'is-playing': isPlaying,
+    'is-fullscreen': isFullscreen,
+    'is-scrubbing': isScrubbing,
+  }" @pointermove="showControls" @pointerleave="scheduleHide" @focusin="showControls" @keydown="onKeydown">
+    <video id="videoElement" ref="videoEl" :title="title" tabindex="0" playsinline @play="onPlay" @pause="onPause"
       @seeking="onSeeking" @seeked="onSeeked" @timeupdate="onTimeupdate" @ended="onEnded" @waiting="onWaiting"
-      @canplay="onCanPlay" />
-    <div v-if="isBuffering" class="loading-overlay">
-      <span class="spinner" />
+      @canplay="onCanPlay" @loadedmetadata="onLoadedMetadata" @durationchange="onLoadedMetadata" @playing="onPlaying"
+      @progress="onProgress" @volumechange="onVolumeChange" @ratechange="onRateChange" @click="onVideoClick"
+      @dblclick="toggleFullscreen" />
+
+    <div class="player-scrim" aria-hidden="true" />
+
+    <Transition name="center-fade">
+      <div v-if="isBuffering" class="buffering-indicator" role="status" aria-live="polite">
+        <span class="buffering-ring" aria-hidden="true" />
+        <span>{{ t('player_buffering') }}</span>
+      </div>
+    </Transition>
+
+    <Transition name="center-fade">
+      <button v-if="!isPlaying && !isBuffering" type="button" class="center-play p-2" :aria-label="t('player_play')"
+        @click.stop="togglePlay">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 5v14l11-7z" />
+        </svg>
+      </button>
+    </Transition>
+
+    <div class="player-controls flex flex-row items-center gap-1 p-1">
+      <div class="timeline-row flex-1">
+        <span class="time current">{{ currentTimeLabel }}</span>
+        <div class="timeline">
+          <input class="timeline-slider" type="range" min="0" :max="hasDuration ? duration : 1" step="0.1"
+            :value="currentTime" :style="timelineStyle" :disabled="!hasDuration" :aria-label="t('player_seek')"
+            :aria-valuetext="`${currentTimeLabel} / ${durationLabel}`" @input="onTimelineInput"
+            @pointerdown="onScrubStart" @pointerup="onScrubEnd" @pointercancel="onScrubEnd" @keydown="showControls" />
+        </div>
+        <span class="time duration">{{ durationLabel }}</span>
+      </div>
+
+      <div class="control-cluster end flex flex-row items-center gap-1">
+        <div ref="volumeGroupEl" class="volume-group" @pointerenter="openVolumePopover"
+          @pointerleave="scheduleVolumeClose" @focusin="openVolumePopover" @focusout="onVolumeFocusOut">
+          <button type="button" class="icon-btn p-0.5" :title="isMuted ? t('player_unmute') : t('player_mute')"
+            :aria-label="isMuted ? t('player_unmute') : t('player_mute')" :aria-expanded="volumePopoverOpen"
+            @click="toggleMute">
+            <svg v-if="isMuted || volume === 0" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4zm5 8c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71z" />
+            </svg>
+            <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />
+            </svg>
+          </button>
+          <div class="volume-popover" :class="{ open: volumePopoverOpen }">
+            <span class="volume-value">{{ Math.round(volumePercent) }}%</span>
+            <input class="volume-slider" type="range" min="0" max="1" step="0.01" orient="vertical"
+              :value="isMuted ? 0 : volume" :style="{ '--volume': `${volumePercent}%` }"
+              :aria-label="t('player_volume')" @input="onVolumeInput" @pointerdown="onVolumePointerDown"
+              @pointerup="onVolumePointerUp" @pointercancel="onVolumePointerUp" />
+          </div>
+        </div>
+        <div ref="speedRootEl" class="speed-root">
+          <button type="button" class="rate-btn h-full p-0.5" :title="t('player_playback_speed')"
+            :aria-label="t('player_playback_speed')" :aria-expanded="speedMenuOpen" @click="toggleSpeedMenu">
+            {{ playbackRate }}×
+          </button>
+          <Transition name="speed-menu">
+            <div v-if="speedMenuOpen" class="speed-menu" role="menu" :aria-label="t('player_playback_speed')">
+              <button v-for="rate in PLAYBACK_RATES" :key="rate" type="button" role="menuitemradio"
+                :aria-checked="playbackRate === rate" class="speed-option" :class="{ active: playbackRate === rate }"
+                @click="setPlaybackRate(rate)">
+                <span>{{ rate }}×</span>
+                <span v-if="playbackRate === rate" aria-hidden="true">✓</span>
+              </button>
+            </div>
+          </Transition>
+        </div>
+
+        <button type="button" class="icon-btn p-0.5"
+          :title="isFullscreen ? t('player_exit_fullscreen') : t('player_enter_fullscreen')"
+          :aria-label="isFullscreen ? t('player_exit_fullscreen') : t('player_enter_fullscreen')"
+          @click="toggleFullscreen">
+          <svg v-if="isFullscreen" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" />
+          </svg>
+          <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
+          </svg>
+        </button>
+      </div>
     </div>
   </div>
 </template>
@@ -293,14 +750,16 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
 .video-player {
   position: relative;
   width: 100%;
-  /* Fill the height left in .video-wrapper after the controls bar and
-     info block; min-height:0 lets it shrink below the video's intrinsic
-     height instead of forcing overflow (which clipped the top). */
+  /* Fill the height left in the video column after the controls strip.
+     min-height:0 lets it shrink below the video's intrinsic height
+     instead of forcing overflow (which clipped the top). */
   min-height: 0;
+  overflow: hidden;
   background: #000;
+  isolation: isolate;
 }
 
-video {
+.video-player video {
   display: block;
   width: 100%;
   height: 100%;
@@ -308,30 +767,656 @@ video {
      the available space regardless of header/controls/info heights. */
   object-fit: contain;
   background: #000;
+  cursor: pointer;
+  outline: none;
 }
 
-.loading-overlay {
+.video-player video:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: -4px;
+}
+
+.player-scrim {
   position: absolute;
   inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(180deg, rgba(6, 7, 13, 0.7) 0%, transparent 22%, transparent 58%, rgba(6, 7, 13, 0.86) 100%);
+  opacity: 1;
+  pointer-events: none;
+  transition: opacity var(--transition-normal);
+}
+
+/* ─── Now playing ─── */
+.player-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  padding: 14px 18px;
+  pointer-events: none;
+  transition: opacity var(--transition-normal), transform var(--transition-normal);
+}
+
+.now-playing {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 7px 13px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  background: rgba(6, 7, 13, 0.48);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
+}
+
+.now-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.75);
+  animation: now-pulse 2.4s ease-in-out infinite;
+}
+
+.now-kicker {
+  flex: none;
+  color: var(--accent-primary);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.now-title {
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 9px;
+  border-left: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ─── Centered play / buffering ─── */
+.center-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.96), rgba(167, 139, 250, 0.9));
+  color: var(--bg-deep);
+  box-shadow:
+    0 0 0 8px rgba(34, 211, 238, 0.08),
+    0 18px 44px rgba(0, 0, 0, 0.5),
+    0 0 34px var(--accent-primary-glow);
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), filter var(--transition-fast);
+}
+
+.center-play:hover {
+  filter: brightness(1.06);
+  transform: translate(-50%, -50%) scale(1.06);
+  box-shadow:
+    0 0 0 10px rgba(34, 211, 238, 0.1),
+    0 22px 52px rgba(0, 0, 0, 0.55),
+    0 0 46px var(--accent-primary-glow);
+}
+
+.center-play:active {
+  transform: translate(-50%, -50%) scale(0.98);
+}
+
+.center-play svg {
+  width: 30px;
+  height: 30px;
+  fill: currentColor;
+}
+
+.buffering-indicator {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 11px;
+  padding: 15px 19px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: rgba(6, 7, 13, 0.62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--text-secondary);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  transform: translate(-50%, -50%);
   pointer-events: none;
 }
 
-.spinner {
-  width: 48px;
-  height: 48px;
-  border: 4px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #fff;
+.buffering-ring {
+  width: 34px;
+  height: 34px;
+  border: 3px solid rgba(255, 255, 255, 0.16);
+  border-top-color: var(--accent-primary);
+  border-right-color: var(--accent-secondary);
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  box-shadow: 0 0 18px var(--accent-primary-glow);
+  animation: player-spin 0.8s linear infinite;
 }
 
-@keyframes spin {
+/* ─── Control bar ─── */
+.player-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(180deg, rgba(16, 20, 42, 0.88) 0%, rgba(6, 7, 13, 0.94) 100%);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: opacity var(--transition-normal), transform var(--transition-normal);
+}
+
+.timeline-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.time {
+  flex: none;
+  min-width: 38px;
+  color: var(--text-muted);
+  font-size: 0.64rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.time.current {
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+.timeline {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+.timeline-slider {
+  width: 100%;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.timeline-slider:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.timeline-slider::-webkit-slider-runnable-track {
+  height: 5px;
+  border-radius: var(--radius-full);
+  background-color: rgba(255, 255, 255, 0.14);
+  background-image:
+    linear-gradient(90deg, var(--accent-primary), var(--accent-secondary)),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.26));
+  background-repeat: no-repeat;
+  background-size: var(--progress) 100%, var(--buffered) 100%;
+  transition: height var(--transition-fast);
+}
+
+.timeline-slider::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -4.5px;
+  border: 2px solid var(--accent-primary);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14), 0 0 12px var(--accent-primary-glow);
+  appearance: none;
+  -webkit-appearance: none;
+  transition: transform var(--transition-fast);
+}
+
+.timeline-slider:hover::-webkit-slider-runnable-track,
+.timeline-slider:focus-visible::-webkit-slider-runnable-track {
+  height: 7px;
+}
+
+.timeline-slider:hover::-webkit-slider-thumb,
+.timeline-slider:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.14);
+}
+
+.timeline-slider::-moz-range-track {
+  height: 5px;
+  border-radius: var(--radius-full);
+  background-color: rgba(255, 255, 255, 0.14);
+  background-image:
+    linear-gradient(90deg, var(--accent-primary), var(--accent-secondary)),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.26));
+  background-repeat: no-repeat;
+  background-size: var(--progress) 100%, var(--buffered) 100%;
+}
+
+.timeline-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--accent-primary);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14), 0 0 12px var(--accent-primary-glow);
+}
+
+.timeline-slider:focus-visible {
+  outline: none;
+}
+
+.control-cluster {
+  min-width: 0;
+}
+
+.icon-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.icon-btn:hover {
+  border-color: var(--border-subtle);
+  background: var(--bg-surface-hover);
+  color: var(--accent-primary);
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
+}
+
+.play-toggle {
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-violet));
+  color: var(--bg-deep);
+}
+
+.play-toggle:hover {
+  border-color: transparent;
+  background: linear-gradient(135deg, #67e8f9, var(--accent-violet));
+  color: var(--bg-deep);
+  transform: scale(1.05);
+}
+
+.skip-cluster {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 3px;
+}
+
+.skip-btn {
+  min-width: 44px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.skip-btn:hover {
+  border-color: var(--border-hover);
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.skip-btn:active {
+  transform: translateY(1px);
+}
+
+.volume-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-left: 2px;
+}
+
+/* Vertical volume flyout. It floats above the mute button so the control
+   bar stays compact; hover and keyboard focus keep it open. */
+.volume-popover {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, rgba(16, 20, 42, 0.97) 0%, rgba(6, 7, 13, 0.98) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(6px);
+  transition: opacity var(--transition-fast), transform var(--transition-fast), visibility var(--transition-fast);
+}
+
+/* Open state is driven by JS (see openVolumePopover / scheduleVolumeClose):
+   hover, keyboard focus, and dragging all feed the same flag, and losing
+   focus or the pointer closes it instead of pinning it open. */
+.volume-popover.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+.volume-value {
+  color: var(--text-secondary);
+  font-size: 0.62rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.volume-slider {
+  width: 26px;
+  height: 104px;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+
+.volume-slider::-webkit-slider-runnable-track {
+  width: 4px;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background-color: rgba(255, 255, 255, 0.16);
+  background-image: linear-gradient(0deg, var(--accent-primary), var(--accent-secondary));
+  background-repeat: no-repeat;
+  background-position: bottom center;
+  background-size: 100% var(--volume);
+}
+
+.volume-slider::-webkit-slider-thumb {
+  width: 12px;
+  height: 12px;
+  margin-left: -4px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14), 0 0 8px var(--accent-primary-glow);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.volume-slider::-moz-range-track {
+  width: 4px;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background-color: rgba(255, 255, 255, 0.16);
+  background-image: linear-gradient(0deg, var(--accent-primary), var(--accent-secondary));
+  background-repeat: no-repeat;
+  background-position: bottom center;
+  background-size: 100% var(--volume);
+}
+
+.volume-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14), 0 0 8px var(--accent-primary-glow);
+}
+
+.volume-slider:focus-visible {
+  outline: none;
+}
+
+.rate-btn {
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.rate-btn:hover,
+.rate-btn[aria-expanded="true"] {
+  border-color: var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+.speed-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 96px;
+  padding: 6px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: linear-gradient(180deg, rgba(16, 20, 42, 0.98) 0%, rgba(11, 14, 28, 0.98) 100%);
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(34, 211, 238, 0.08);
+}
+
+.speed-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.speed-option:hover {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.speed-option.active {
+  background: var(--accent-primary-dim);
+  color: var(--accent-primary);
+}
+
+/* ─── Auto-hide ─── */
+.video-player.is-idle {
+  cursor: none;
+}
+
+.video-player.is-idle .player-controls {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+
+.video-player.is-idle .player-top {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+.video-player.is-idle .player-scrim {
+  opacity: 0;
+}
+
+/* ─── Fullscreen ─── */
+.video-player:fullscreen,
+.video-player.is-fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  background: #000;
+}
+
+.video-player:fullscreen .player-controls {
+  left: 20px;
+  right: 20px;
+  bottom: 20px;
+}
+
+.video-player:fullscreen .player-top {
+  padding: 20px 24px;
+}
+
+/* ─── Transitions ─── */
+.center-fade-enter-active,
+.center-fade-leave-active {
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.center-fade-enter-from,
+.center-fade-leave-to {
+  opacity: 0;
+}
+
+.speed-menu-enter-active,
+.speed-menu-leave-active {
+  transition: opacity var(--transition-fast), transform var(--transition-fast);
+}
+
+.speed-menu-enter-from,
+.speed-menu-leave-to {
+  opacity: 0;
+  transform: translateY(4px) scale(0.98);
+}
+
+@keyframes player-spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes now-pulse {
+
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 10px rgba(52, 211, 153, 0.75);
+  }
+
+  50% {
+    opacity: 0.55;
+    box-shadow: 0 0 4px rgba(52, 211, 153, 0.35);
+  }
+}
+
+@media (max-width: 620px) {
+  .player-top {
+    padding: 10px 12px;
+  }
+
+  .now-kicker {
+    display: none;
+  }
+
+  .now-title {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .player-controls {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    padding: 8px 10px 9px;
+  }
+
+  .time {
+    min-width: 34px;
+    font-size: 0.68rem;
+  }
+
+  .skip-cluster {
+    display: none;
+  }
+
+  .center-play {
+    width: 62px;
+    height: 62px;
+  }
+
+  .center-play svg {
+    width: 25px;
+    height: 25px;
   }
 }
 </style>

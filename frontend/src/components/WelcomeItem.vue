@@ -1,63 +1,15 @@
 <template>
-  <div class="item">
-    <i>
+  <div class="flex items-start gap-4 p-4 max-[640px]:px-4 max-[640px]:py-2 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[var(--radius-md)]">
+    <i class="grid place-items-center w-11 h-11 shrink-0 text-accent bg-[var(--accent-primary-dim)] border border-[rgba(34,211,238,0.18)] rounded-xl">
       <slot name="icon"></slot>
     </i>
-    <div class="details">
-      <h3>
+    <div class="flex-1 min-w-0">
+      <h3 class="text-base font-semibold mb-1 text-text-primary">
         <slot name="heading"></slot>
       </h3>
-      <div class="body">
+      <div class="text-text-secondary text-[0.92rem] leading-[1.5]">
         <slot></slot>
       </div>
     </div>
   </div>
 </template>
-
-<style scoped>
-.item {
-  display: flex;
-  gap: var(--space-md);
-  align-items: flex-start;
-  padding: var(--space-md);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-}
-
-.details {
-  flex: 1;
-  min-width: 0;
-}
-
-i {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  color: var(--accent-primary);
-  background: var(--accent-primary-dim);
-  border: 1px solid rgba(34, 211, 238, 0.18);
-  border-radius: 12px;
-}
-
-h3 {
-  font-size: 1rem;
-  font-weight: 600;
-  margin-bottom: 0.25rem;
-  color: var(--text-primary);
-}
-
-.body {
-  color: var(--text-secondary);
-  font-size: 0.92rem;
-  line-height: 1.5;
-}
-
-@media (max-width: 640px) {
-  .item {
-    padding: var(--space-sm) var(--space-md);
-  }
-}
-</style>

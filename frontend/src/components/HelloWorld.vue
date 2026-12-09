@@ -5,47 +5,13 @@ defineProps<{
 </script>
 
 <template>
-  <div class="greetings">
-    <p class="eyebrow">Emby Watch Party</p>
-    <h1>{{ msg }}</h1>
-    <p class="lead"><slot /></p>
+  <div class="flex flex-col gap-1">
+    <p class="text-[0.8rem] font-semibold tracking-[0.12em] uppercase text-accent">Emby Watch Party</p>
+    <h1
+      class="text-[clamp(1.8rem,4vw,2.8rem)] leading-[1.1] tracking-[-0.03em] bg-[linear-gradient(135deg,var(--text-primary)_0%,var(--accent-primary)_100%)] bg-clip-text text-transparent">
+      {{ msg }}</h1>
+    <p class="text-base text-text-secondary max-w-152 max-[640px]:text-[0.95rem]">
+      <slot />
+    </p>
   </div>
 </template>
-
-<style scoped>
-.greetings {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-}
-
-.eyebrow {
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--accent-primary);
-}
-
-h1 {
-  font-size: clamp(1.8rem, 4vw, 2.8rem);
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent-primary) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.lead {
-  font-size: 1rem;
-  color: var(--text-secondary);
-  max-width: 38rem;
-}
-
-@media (max-width: 640px) {
-  .lead {
-    font-size: 0.95rem;
-  }
-}
-</style>

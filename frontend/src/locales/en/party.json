@@ -118,5 +118,18 @@
   "subtitles": "Subtitles",
   "forced": "[Forced]",
   "external": "[External]",
-  "locked_login_emby": "An {provider} login is needed before anyone can browse the library. Any party member can do it."
+  "locked_login_emby": "An {provider} login is needed before anyone can browse the library. Any party member can do it.",
+  "player_play": "Play",
+  "player_pause": "Pause",
+  "player_mute": "Mute",
+  "player_unmute": "Unmute",
+  "player_enter_fullscreen": "Enter fullscreen",
+  "player_exit_fullscreen": "Exit fullscreen",
+  "player_playback_speed": "Playback speed",
+  "player_seek": "Seek",
+  "player_volume": "Volume",
+  "player_buffering": "Buffering…",
+  "player_now_playing": "Now playing",
+  "player_back_10_seconds": "Back 10 seconds",
+  "player_forward_10_seconds": "Forward 10 seconds"
 }

@@ -1,8 +1,3 @@
-<template>
-  <TheWelcome v-if="startup.state !== 'ready'" :error="startup.error" @retry="startup.start" />
-  <RouterView v-else />
-</template>
-
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue'
 import { RouterView } from 'vue-router'
@@ -20,3 +15,8 @@ onMounted(() => {
 
 onUnmounted(() => stopLanguagePacks?.())
 </script>
+
+<template>
+  <TheWelcome v-if="startup.state !== 'ready'" :error="startup.error" @retry="startup.start" />
+  <RouterView v-else />
+</template>

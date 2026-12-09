@@ -92,10 +92,6 @@ export interface ClientToServerPayloads {
   "stream_ready": {
     "party_id": string
   }
-  "toggle_library": {
-    "party_id": string
-    "show": boolean
-  }
   "update_avatar": {
     "party_id": string
     "avatar_uuid"?: string | null
@@ -270,9 +266,6 @@ export interface ServerToClientPayloads {
     "pending_auto_advance"?: { "next_item_id"?: string | null; "next_title"?: string | null; "next_index_number"?: number | null; "total_episodes"?: number | null; "deadline"?: string | null; "countdown_seconds"?: number | null } | null
     "pending_video_selection"?: { "selection_id": string; "item_id": string; "title": string; "overview"?: string; "status": "preparing" | "failed"; "selected_by": string; "selected_by_username": string; "production_year"?: number | null; "run_time_seconds"?: number | null; "item_type"?: string | null; "series_name"?: string | null; "season_number"?: number | null; "episode_number"?: number | null; "started_at": string; "error"?: string | null } | null
     "hidden"?: boolean
-  }
-  "toggle_library": {
-    "show": boolean
   }
   "user_joined": {
     "users"?: string[]

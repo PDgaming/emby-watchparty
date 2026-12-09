@@ -46,181 +46,35 @@ function vote(choice: 'yes' | 'no') {
 </script>
 
 <template>
-  <div v-if="party.pendingVote && !party.pendingVote.isPending" class="vote-modal-backdrop">
-    <div class="vote-modal">
-      <h2>{{ t('interface.join_vote.title', { username: party.pendingVote.lateJoinerUsername ?? '' }) }}</h2>
-      <p class="explain"> {{ t('interface.join_vote.accepting_will_restart_the_video_from_the_beginning_so_everyone_stays_in_sync') }} </p>
+  <div v-if="party.pendingVote && !party.pendingVote.isPending" class="fixed inset-0 bg-black/65 flex items-center justify-center z-[9000]">
+    <div class="bg-bg-secondary text-text-primary border border-[var(--border-subtle)] rounded-[10px] px-7 py-8 min-w-[360px] max-w-[480px] shadow-[0_16px_48px_rgba(0,0,0,0.6)]">
+      <h2 class="m-0 mb-2 text-[1.35rem]">{{ t('interface.join_vote.title', { username: party.pendingVote.lateJoinerUsername ?? '' }) }}</h2>
+      <p class="m-0 mb-4 text-text-secondary text-[0.95rem]"> {{ t('interface.join_vote.accepting_will_restart_the_video_from_the_beginning_so_everyone_stays_in_sync') }} </p>
 
-      <I18nT keypath="interface.join_vote.timer" :i18n="translationComposer" tag="div" class="timer">
-        <template #time><strong>{{ timerLabel }}</strong></template>
+      <I18nT keypath="interface.join_vote.timer" :i18n="translationComposer" tag="div" class="text-[0.95rem] mb-4 text-accent">
+        <template #time><strong class="font-mono text-[1.1rem]">{{ timerLabel }}</strong></template>
       </I18nT>
 
-      <div v-if="!hasVoted" class="actions">
-        <button class="accept" @click="vote('yes')">{{ t('interface.join_vote.accept') }}</button>
-        <button class="decline" @click="vote('no')">{{ t('interface.join_vote.decline') }}</button>
+      <div v-if="!hasVoted" class="flex gap-3 mb-4">
+        <button class="flex-1 px-4 py-2.5 border-0 rounded-md text-base font-semibold cursor-pointer transition-[filter] duration-150 hover:brightness-110 bg-[#2d8a5c] text-white" @click="vote('yes')">{{ t('interface.join_vote.accept') }}</button>
+        <button class="flex-1 px-4 py-2.5 border-0 rounded-md text-base font-semibold cursor-pointer transition-[filter] duration-150 hover:brightness-110 bg-[#8a2d3a] text-white" @click="vote('no')">{{ t('interface.join_vote.decline') }}</button>
       </div>
-      <div v-else class="waiting"> {{ t('interface.join_vote.your_vote_was_recorded_waiting_for_others') }} </div>
+      <div v-else class="p-3 bg-white/5 rounded-md text-center text-text-secondary mb-4"> {{ t('interface.join_vote.your_vote_was_recorded_waiting_for_others') }} </div>
 
-      <div class="tally">{{ tallyText }}</div>
-      <ul class="voters">
+      <div class="text-[0.85rem] text-text-secondary mb-2">{{ tallyText }}</div>
+      <ul class="list-none p-0 m-0 flex flex-col gap-1.5">
         <li
           v-for="voter in party.pendingVote.eligibleVoters"
           :key="voter"
-          :class="{
-            voted: party.pendingVote.votes[voter] !== undefined,
-            yes: party.pendingVote.votes[voter] === 'yes',
-            no: party.pendingVote.votes[voter] === 'no',
-          }"
+          class="flex justify-between items-center px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] text-[0.9rem]"
+          :class="{ 'bg-[var(--bg-surface-hover)]': party.pendingVote.votes[voter] !== undefined }"
         >
           {{ voter }}
-          <span v-if="party.pendingVote.votes[voter] === 'yes'" class="mark yes">{{ t('interface.join_vote.yes') }}</span>
-          <span v-else-if="party.pendingVote.votes[voter] === 'no'" class="mark no">{{ t('interface.join_vote.no') }}</span>
-          <span v-else class="mark pending">{{ t('interface.join_vote.waiting') }}</span>
+          <span v-if="party.pendingVote.votes[voter] === 'yes'" class="text-[0.7rem] uppercase font-semibold px-[9px] py-0.5 rounded-full tracking-[0.04em] bg-[var(--accent-green-dim)] text-accent-green border border-[rgba(52,211,153,0.25)]">{{ t('interface.join_vote.yes') }}</span>
+          <span v-else-if="party.pendingVote.votes[voter] === 'no'" class="text-[0.7rem] uppercase font-semibold px-[9px] py-0.5 rounded-full tracking-[0.04em] bg-[rgba(244,63,94,0.12)] text-[#fb7185] border border-[rgba(244,63,94,0.25)]">{{ t('interface.join_vote.no') }}</span>
+          <span v-else class="text-[0.7rem] uppercase font-semibold px-[9px] py-0.5 rounded-full tracking-[0.04em] bg-[var(--bg-surface)] text-text-muted border border-[var(--border-subtle)]">{{ t('interface.join_vote.waiting') }}</span>
         </li>
       </ul>
     </div>
   </div>
 </template>
-
-<style scoped>
-.vote-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.65);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 9000;
-}
-
-.vote-modal {
-  background: var(--color-background, #1a1a1a);
-  color: var(--color-text, #e8e8e8);
-  border-radius: 10px;
-  padding: 32px 28px;
-  min-width: 360px;
-  max-width: 480px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6);
-}
-
-.vote-modal h2 {
-  margin: 0 0 8px;
-  font-size: 1.35rem;
-}
-
-.explain {
-  margin: 0 0 16px;
-  color: var(--color-text-muted, #aaa);
-  font-size: 0.95rem;
-}
-
-.timer {
-  font-size: 0.95rem;
-  margin-bottom: 16px;
-  color: var(--color-accent, #6b9fff);
-}
-
-.timer strong {
-  font-family: 'Monaco', 'Consolas', monospace;
-  font-size: 1.1rem;
-}
-
-.actions {
-  display: flex;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.actions button {
-  flex: 1;
-  padding: 10px 16px;
-  border: none;
-  border-radius: 6px;
-  font-size: 1rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: filter 0.15s;
-}
-
-.actions button:hover {
-  filter: brightness(1.1);
-}
-
-.accept {
-  background: #2d8a5c;
-  color: white;
-}
-
-.decline {
-  background: #8a2d3a;
-  color: white;
-}
-
-.waiting {
-  padding: 12px;
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 6px;
-  text-align: center;
-  color: var(--color-text-muted, #aaa);
-  margin-bottom: 16px;
-}
-
-.tally {
-  font-size: 0.85rem;
-  color: var(--color-text-muted, #aaa);
-  margin-bottom: 8px;
-}
-
-.voters {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.voters li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px 12px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 9px;
-  font-size: 0.9rem;
-}
-
-.voters li.voted {
-  background: var(--bg-surface-hover);
-}
-
-/* Vote pills mirror the chip language used everywhere else: rounded
-   surface bg, cyan / pink dim tints, no flat saturated rectangles. */
-.mark {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  font-weight: 600;
-  padding: 2px 9px;
-  border-radius: var(--radius-full);
-  letter-spacing: 0.04em;
-}
-
-.mark.yes {
-  background: var(--accent-green-dim);
-  color: var(--accent-green);
-  border: 1px solid rgba(52, 211, 153, 0.25);
-}
-
-.mark.no {
-  background: rgba(244, 63, 94, 0.12);
-  color: #fb7185;
-  border: 1px solid rgba(244, 63, 94, 0.25);
-}
-
-.mark.pending {
-  background: var(--bg-surface);
-  color: var(--text-muted);
-  border: 1px solid var(--border-subtle);
-}
-</style>

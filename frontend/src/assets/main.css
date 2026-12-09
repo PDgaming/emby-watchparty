@@ -1,4 +1,29 @@
-@import './base.css';
+@import "tailwindcss";
+@import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/utilities" layer(utilities);
+/* Keep the design-system styles in the `base` cascade layer. Unlayered CSS
+   beats every layered declaration, so an unlayered base.css would override
+   Tailwind utilities (the `* { padding: 0 }` reset killed all p-* / m-*
+   classes). Tailwind orders layers theme < base < components < utilities, so
+   utilities now win as intended. */
+@import './base.css' layer(base);
+
+@theme {
+  --color-bg-deep: #06070d;
+  --color-bg-primary: #0b0e1c;
+  --color-bg-secondary: #10142a;
+  --color-accent: #22d3ee;
+  --color-accent-secondary: #f472b6;
+  --color-accent-violet: #a78bfa;
+  --color-accent-green: #34d399;
+  --color-accent-amber: #fbbf24;
+  --color-text-primary: #e6e9f5;
+  --color-text-secondary: #8a92ab;
+  --color-text-muted: #5a6280;
+  --color-danger: #ef4444;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
 
 #app {
   width: 100%;

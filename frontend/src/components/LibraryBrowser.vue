@@ -1,70 +1,25 @@
 <template>
   <div ref="browserRoot" class="library-browser">
-    <TitleDetails
-      v-if="detailItem"
-      :item="detailItem"
-      :is-host="auth.isHost"
-      :selected-season-id="selectedSeasonId"
-      :preview-allowed="!party.playbackState.playing && !party.pendingVideoSelection"
-      @back="closeDetails"
-      @play="emit('select-video', $event)"
-      @browse="browseDetail"
-      @open="openDetails($event)"
-    />
+    <TitleDetails v-if="detailItem" :item="detailItem" :is-host="auth.isHost" :selected-season-id="selectedSeasonId"
+      :preview-allowed="!party.playbackState.playing && !party.pendingVideoSelection" @back="closeDetails"
+      @play="emit('select-video', $event)" @browse="browseDetail" @open="openDetails($event)" />
     <template v-else>
       <div class="panel-header">
-        <div v-if="!currentParentId" class="library-home-heading">
-          <h2>{{ t('library.choose_a_library') }}</h2>
-          <p>{{ t('library.browse_your_server_media_and_pick_what_the_party_watches_next', { server: mediaServerName }) }}</p>
-        </div>
-        <div v-else class="breadcrumbs">
-          <span class="crumb" @click="goToRoot">{{ t('library.libraries') }}</span>
-          <template v-for="(crumb, i) in breadcrumbs" :key="crumb.id">
-            <span class="crumb-sep">/</span>
-            <span
-              class="crumb"
-              :class="{ active: i === breadcrumbs.length - 1 }"
-              @click="goToCrumb(i)"
-            >
-              {{ crumb.name }}
-            </span>
-          </template>
-        </div>
+        <div class="flex gap-2 justify-between">
+          <div v-if="!currentParentId" class="library-home-heading">
+          </div>
+          <div v-else class="breadcrumbs">
+            <span class="crumb" @click="goToRoot">{{ t('library.libraries') }}</span>
+            <template v-for="(crumb, i) in breadcrumbs" :key="crumb.id">
+              <span class="crumb-sep">/</span>
+              <span class="crumb" :class="{ active: i === breadcrumbs.length - 1 }" @click="goToCrumb(i)">
+                {{ crumb.name }}
+              </span>
+            </template>
+          </div>
 
-        <GlobalLibrarySearch
-          @select="handleSearchResult"
-          @results="handleSearchResults"
-        />
-        <div v-if="selectedPerson" class="search-filter-chip" role="status">
-          {{ t('library.showing_titles_with_name', { name: selectedPerson.Name }) }}
-          <button type="button" :aria-label="t('library.clear_person_filter')" @click="clearPersonFilter">×</button>
+          <GlobalLibrarySearch @select="handleSearchResult" @results="handleSearchResults" />
         </div>
-      </div>
-
-      <div v-if="currentParentId" class="library-tools">
-        <LibraryFilters
-          v-if="filtersEnabled"
-          :controls="filterControls"
-          :model-value="filterState"
-          @update:model-value="applyFilters"
-        />
-        <label>
-          {{ t('library.sort') }}
-          <select v-model="sortField" :aria-label="t('library.sort_titles')" @change="applySort">
-            <option value="SortName">{{ t('library.title') }}</option>
-            <option value="DateCreated">{{ t('library.date_added') }}</option>
-            <option value="PremiereDate">{{ t('library.release_date') }}</option>
-            <option value="ProductionYear">{{ t('library.year') }}</option>
-            <option value="CommunityRating">{{ t('library.community_rating') }}</option>
-            <option value="CriticRating">{{ t('library.critic_rating') }}</option>
-            <option value="Runtime">{{ t('library.runtime') }}</option>
-            <option value="Random">{{ t('library.random') }}</option>
-          </select>
-          <select v-model="sortDirection" :aria-label="t('library.sort_direction')" @change="applySort">
-            <option value="Ascending">{{ t('library.ascending') }}</option>
-            <option value="Descending">{{ t('library.descending') }}</option>
-          </select>
-        </label>
       </div>
 
       <div v-if="loading" class="loading">{{ t('library.loading') }}</div>
@@ -84,28 +39,13 @@
           <div v-if="hasPrevious" ref="topSentinel" class="sentinel sentinel-top">
             <span v-if="loadingPrevious">{{ t('library.loading_earlier_titles') }}</span>
           </div>
-          <div
-            v-for="item in items"
-            :key="item.Id"
-            :data-item-id="item.Id"
-            class="item-card"
-            role="button"
-            :aria-label="t('library.open_value0', { value0: item.Name })"
-            tabindex="0"
-            :class="{
+          <div v-for="item in items" :key="item.Id" :data-item-id="item.Id" class="item-card" role="button"
+            :aria-label="t('library.open_value0', { value0: item.Name })" tabindex="0" :class="{
               'item-card-live': item.Id === playingItemId,
               'item-card-next': item.Id === nextItemId,
-            }"
-            @click="handleItemClick(item)"
-            @keydown.enter.prevent="handleItemClick(item)"
-          >
+            }" @click="handleItemClick(item)" @keydown.enter.prevent="handleItemClick(item)">
             <div class="item-poster" :style="posterStyle(item)">
-              <img
-                v-if="item.ImageTags?.Primary"
-                :src="imageUrl(item.Id)"
-                :alt="item.Name"
-                loading="lazy"
-              />
+              <img v-if="item.ImageTags?.Primary" :src="imageUrl(item.Id)" :alt="item.Name" loading="lazy" />
               <div v-else class="no-poster">
                 {{ !currentParentId ? libraryMark(item) : item.Name.charAt(0) }}
               </div>
@@ -125,11 +65,8 @@
                    so no arithmetic on our side. Hidden once the item
                    is fully Played to keep the rail focused on
                    "in progress" items. -->
-              <div
-                v-if="resumePercent(item) > 0"
-                class="poster-progress"
-                :aria-label="t('library.watched_value0', { value0: Math.round(resumePercent(item)) })"
-              >
+              <div v-if="resumePercent(item) > 0" class="poster-progress"
+                :aria-label="t('library.watched_value0', { value0: Math.round(resumePercent(item)) })">
                 <div class="poster-progress-fill" :style="{ width: resumePercent(item) + '%' }" />
               </div>
             </div>
@@ -140,7 +77,8 @@
                 <span v-if="item.ProductionYear">{{ item.ProductionYear }}</span>
                 <span v-if="item.ProductionYear && itemRuntime(item)" class="sep">·</span>
                 <span v-if="itemRuntime(item)">{{ itemRuntime(item) }}</span>
-                <span v-if="currentParentId && !item.ProductionYear && !itemRuntime(item)" class="item-type">{{ mediaKindLabel(item.Type) }}</span>
+                <span v-if="currentParentId && !item.ProductionYear && !itemRuntime(item)" class="item-type">{{
+                  mediaKindLabel(item.Type) }}</span>
               </span>
               <span v-if="playedLabel(item)" class="item-played">{{ playedLabel(item) }}</span>
             </div>
@@ -154,15 +92,9 @@
              not the currently loaded page, so every server prefix works
              immediately in a paginated library. -->
         <div v-if="showAlphabetBar" class="alphabet-bar" :aria-label="t('library.jump_to_letter')">
-          <button
-            v-for="letter in displayedPrefixes"
-            :key="letter"
-            class="alphabet-letter"
-            :class="{ dim: !availablePrefixes.has(letter) }"
-            :disabled="!availablePrefixes.has(letter)"
-            @click="jumpToLetter(letter)"
-            :aria-label="t('library.jump_to_value0', { value0: letter })"
-          >
+          <button v-for="letter in displayedPrefixes" :key="letter" class="alphabet-letter"
+            :class="{ dim: !availablePrefixes.has(letter) }" :disabled="!availablePrefixes.has(letter)"
+            @click="jumpToLetter(letter)" :aria-label="t('library.jump_to_value0', { value0: letter })">
             {{ letter }}
           </button>
         </div>
@@ -179,16 +111,12 @@ import { api, type FilterControl, type GroupedSearchResponse, type LibraryFilter
 import { usePartyStore } from '@/stores/party'
 import { useAuthStore } from '@/stores/auth'
 import { useMediaServerStore } from '@/stores/mediaServer'
-import LibraryFilters from './LibraryFilters.vue'
 import GlobalLibrarySearch from './GlobalLibrarySearch.vue'
 import TitleDetails from './TitleDetails.vue'
 
 const party = usePartyStore()
 const auth = useAuthStore()
 const mediaServer = useMediaServerStore()
-const mediaServerName = computed(
-  () => mediaServer.info?.display_name ?? auth.mediaServerName,
-)
 // Drives the LIVE badge + EQ animation overlay on the currently-playing
 // card. Falls back to null when nothing is selected so the overlay never
 // renders accidentally on a stale match.
@@ -230,7 +158,7 @@ const nextItemId = computed<string | null>(() => {
 // total column height stays constant at 27 buttons regardless of what
 // the library contains.
 const ALPHABET = ['#', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M',
-                  'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z']
+  'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z']
 const ALPHABET_BAR_MIN_ITEMS = 30
 
 interface EmbyItem {
@@ -458,32 +386,6 @@ async function configureFilters(parentId: string) {
     }
     if (configuredParentId === parentId) filterControls.value = []
   }
-}
-
-function persistFilters() {
-  if (!currentParentId.value) return
-  try {
-    localStorage.setItem(filterStorageKey(currentParentId.value), JSON.stringify({
-      filters: filterState.value,
-      sortField: sortField.value,
-      sortDirection: sortDirection.value,
-    }))
-  } catch { /* ignore disabled storage */ }
-}
-
-function applyFilters(value: LibraryFilterState) {
-  filterState.value = value
-  persistFilters()
-  if (!currentParentId.value) return
-  bumpNavToken('applyFilters')
-  void fetchItems(currentParentId.value)
-}
-
-function applySort() {
-  persistFilters()
-  if (!currentParentId.value) return
-  bumpNavToken('applySort')
-  void fetchItems(currentParentId.value)
 }
 
 function selectedYears(value: string | string[]): number[] {
@@ -775,11 +677,11 @@ async function fetchPrefixes(parentId: string) {
     const data = Object.keys(queryFilters()).length
       || selectedPerson.value
       ? await api.queryPrefixes({
-          scope: { parent_id: parentId, include_item_types: [], media_types: [], recursive: false },
-          page: { start_index: 0, limit: PAGE_SIZE },
-          sort: { field: sortField.value, direction: sortDirection.value },
-          filters: queryFilters(),
-        }, navigationSignal())
+        scope: { parent_id: parentId, include_item_types: [], media_types: [], recursive: false },
+        page: { start_index: 0, limit: PAGE_SIZE },
+        sort: { field: sortField.value, direction: sortDirection.value },
+        filters: queryFilters(),
+      }, navigationSignal())
       : await api.itemPrefixes(parentId, navigationSignal())
     availablePrefixes.value = new Set(
       (data.Prefixes ?? []).map((prefix) => prefix.trim().toUpperCase()).filter(Boolean),
@@ -840,14 +742,14 @@ async function fetchItems(
       || sortDirection.value !== 'Ascending'
     const data = useQuery
       ? await api.queryItems({
-          scope: {
-            ...queryScope(parentId),
-          },
-          page: { start_index: startIndex, limit },
-          sort: { field: sortField.value, direction: sortDirection.value },
-          filters: queryFilters(),
-          anchor_prefix: anchorPrefix,
-        }, navigationSignal())
+        scope: {
+          ...queryScope(parentId),
+        },
+        page: { start_index: startIndex, limit },
+        sort: { field: sortField.value, direction: sortDirection.value },
+        filters: queryFilters(),
+        anchor_prefix: anchorPrefix,
+      }, navigationSignal())
       : await api.items(params, navigationSignal())
     if (myToken !== navToken) {
       console.debug('[LibraryBrowser] fetchItems STALE — dropping result', { startedAt: myToken, current: navToken, parentId, append })
@@ -1013,14 +915,6 @@ async function handleSearchResults(response: GroupedSearchResponse) {
   hasMore.value = false
 }
 
-async function clearPersonFilter() {
-  if (!selectedPerson.value || !currentParentId.value) return
-  liveSearchActive.value = false
-  selectedPerson.value = null
-  bumpNavToken('clearPersonFilter')
-  await fetchItems(currentParentId.value)
-}
-
 const topSentinel = ref<HTMLElement | null>(null)
 const sentinel = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | null = null
@@ -1099,23 +993,25 @@ onUnmounted(() => {
 <style scoped>
 .library-browser {
   width: 100%;
+  padding: 0.5rem;
 }
 
 .panel-header {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  margin-bottom: 1rem;
   position: sticky;
   top: 0;
   z-index: 5;
-  padding-bottom: 0.75rem;
-  background: linear-gradient(180deg, rgba(11, 14, 28, 0.96) 72%, rgba(11, 14, 28, 0));
+  margin-bottom: 1rem;
+  background-color: var(--color-bg-primary);
+  border-radius: var(--radius-md);
 }
 
 .library-home-heading h2 {
   margin: 0;
 }
+
 .library-home-heading p {
   margin: 0.2rem 0 0;
   color: var(--text-secondary);
@@ -1363,13 +1259,31 @@ onUnmounted(() => {
   animation: lib-eq 1s infinite ease-in-out;
 }
 
-.live-badge .eq i:nth-child(1) { height: 60%; animation-delay: 0s; }
-.live-badge .eq i:nth-child(2) { height: 100%; animation-delay: 0.2s; }
-.live-badge .eq i:nth-child(3) { height: 40%; animation-delay: 0.4s; }
+.live-badge .eq i:nth-child(1) {
+  height: 60%;
+  animation-delay: 0s;
+}
+
+.live-badge .eq i:nth-child(2) {
+  height: 100%;
+  animation-delay: 0.2s;
+}
+
+.live-badge .eq i:nth-child(3) {
+  height: 40%;
+  animation-delay: 0.4s;
+}
 
 @keyframes lib-eq {
-  0%, 100% { transform: scaleY(0.4); }
-  50%      { transform: scaleY(1); }
+
+  0%,
+  100% {
+    transform: scaleY(0.4);
+  }
+
+  50% {
+    transform: scaleY(1);
+  }
 }
 
 /* NEXT overlay: same chip shape and position as .live-badge so they
@@ -1524,6 +1438,7 @@ onUnmounted(() => {
   align-items: start;
   margin-bottom: 1rem;
 }
+
 .library-tools label {
   display: inline-flex;
   align-items: center;
@@ -1532,7 +1447,10 @@ onUnmounted(() => {
   color: var(--text-secondary);
   font-size: 0.85rem;
 }
-.library-tools select { margin-left: 0; }
+
+.library-tools select {
+  margin-left: 0;
+}
 
 @media (min-width: 761px) and (max-height: 600px) {
   .alphabet-bar {
@@ -1541,10 +1459,13 @@ onUnmounted(() => {
 }
 
 @media (max-width: 700px) {
-  .library-tools { grid-template-columns: 1fr; }
+  .library-tools {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 760px) {
+
   .library-browser,
   .panel-header,
   .search-bar,
