@@ -68,6 +68,7 @@ const emit = defineEmits<{
   'change-streams': [payload: { audioIndex: number; subtitleIndex: number; quality: string; mediaSourceId?: string }]
   'change-text-subtitle': [payload: { index: number; url: string | null }]
   'skip-intro': [endTime: number]
+  'intro-available': [available: boolean]
   'toggle-binge': []
 }>()
 
