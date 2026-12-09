@@ -1282,8 +1282,25 @@ async function submitBecomeHost(payload: { username: string; password: string })
     <div class="modal-card">
       <h2>{{ t('party.join_watch_party') }}</h2>
       <p>{{ t('party.enter_your_name_or_leave_blank_for_random_name') }}</p>
-      <input v-model="usernameInput" @keypress.enter="submitJoin" :placeholder="t('party.your_name_optional')" type="text" autofocus />
-      <button @click="submitJoin" class="btn btn-primary">{{ t('party.join') }}</button>
+      <input
+        v-model="usernameInput"
+        :disabled="joining || party.sessionRetrying || party.sessionRetryAfter > 0"
+        @keypress.enter="submitJoin"
+        :placeholder="t('party.your_name_optional')"
+        type="text"
+        autofocus
+      />
+      <button
+        class="btn btn-primary"
+        :disabled="joining || party.sessionRetrying || party.sessionRetryAfter > 0"
+        @click="submitJoin"
+      >
+        {{ joining || party.sessionRetrying
+          ? t('party.retrying')
+          : party.sessionRetryAfter > 0
+            ? t('party.retry_in', { count: party.sessionRetryAfter })
+            : t('party.join') }}
+      </button>
     </div>
   </div>
 
@@ -1706,14 +1723,21 @@ async function submitBecomeHost(payload: { username: string; password: string })
           @keydown="resizeChatWithKeyboard"
           @dblclick="resetChatWidth"
         />
-        <div class="chat-header" @click="showParticipants = !showParticipants">
+        <div class="chat-header">
           <h3>{{ t('party.chat') }}</h3>
           <div class="chat-header-actions">
-            <span class="participant-toggle" :title="showParticipants ? t('party.hide_participants') : t('party.show_participants')">
+            <button
+              type="button"
+              class="participant-toggle"
+              :title="showParticipants ? t('party.hide_participants') : t('party.show_participants')"
+              :aria-expanded="showParticipants"
+              :aria-label="showParticipants ? t('party.hide_participants') : t('party.show_participants')"
+              @click="showParticipants = !showParticipants"
+            >
               <span class="participant-count-badge">{{ party.userCount }}</span>
               <span class="participant-arrow" :class="{ open: showParticipants }">&#9662;</span>
-            </span>
-            <button class="chat-close-btn" @click.stop="showMobileChat = false" :title="t('party.close_chat')">{{ t('party.close') }}</button>
+            </button>
+            <button class="chat-close-btn" type="button" @click="showMobileChat = false" :title="t('party.close_chat')">{{ t('party.close') }}</button>
           </div>
         </div>
         <div v-if="showParticipants" class="participant-list">
@@ -2400,6 +2424,22 @@ async function submitBecomeHost(payload: { username: string; password: string })
   border-color: var(--border-hover);
 }
 
+.chip-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.chip-btn-primary-action {
+  background: var(--accent-primary-dim);
+  border-color: rgba(34, 211, 238, 0.28);
+  color: var(--accent-primary);
+}
+
+.chip-btn-primary-action:hover:not(:disabled) {
+  background: rgba(34, 211, 238, 0.22);
+  border-color: rgba(34, 211, 238, 0.4);
+}
+
 .chip-btn-warn {
   background: var(--accent-amber-dim);
   border-color: rgba(251, 191, 36, 0.25);
@@ -2714,15 +2754,6 @@ async function submitBecomeHost(payload: { username: string; password: string })
   align-items: center;
 }
 
-.chat-header {
-  cursor: pointer;
-  user-select: none;
-}
-
-.chat-header:hover {
-  background: var(--bg-surface-hover);
-}
-
 .chat-header h3 {
   margin: 0;
   font-size: 0.95rem;
@@ -2739,6 +2770,22 @@ async function submitBecomeHost(payload: { username: string; password: string })
   display: flex;
   align-items: center;
   gap: var(--space-xs);
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.participant-toggle:hover .participant-count-badge {
+  box-shadow: 0 0 0 3px var(--accent-primary-dim);
+}
+
+.participant-toggle:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 3px;
+  border-radius: var(--radius-full);
 }
 
 .participant-count-badge {
@@ -2982,6 +3029,13 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
 .chat-composer-send:active {
   transform: translateY(0);
+}
+
+.chat-composer-send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 /* ─── Version Modal ─── */

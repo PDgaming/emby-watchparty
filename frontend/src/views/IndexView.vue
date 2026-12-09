@@ -23,6 +23,7 @@ const auth = useAuthStore()
 const partyCode = ref('')
 const status = ref<string | (() => string)>('')
 const displayedStatus = computed(() => typeof status.value === 'function' ? status.value() : status.value)
+const creating = ref(false)
 
 // Active-party listing (only shown when REQUIRE_LOGIN is off). Polled so
 // parties appear / disappear and the "now watching" title stays current.
@@ -92,12 +93,14 @@ onUnmounted(() => {
 })
 
 async function createParty() {
+  if (creating.value) return
   status.value = ''
   createError.value = null
   if (auth.requireLogin) {
     showCreateModal.value = true
     return
   }
+  creating.value = true
   status.value = () => t('interface.index.creating_party')
   try {
     const data = await api.createParty({ client_id: getClientId() })
@@ -105,9 +108,11 @@ async function createParty() {
       router.push(`/party/${data.party_id}`)
     } else {
       status.value = data.message || (() => t('interface.index.error_creating_party'))
+      creating.value = false
     }
   } catch (error: unknown) {
     status.value = error instanceof Error ? error.message : (() => t('interface.index.error_creating_party'))
+    creating.value = false
   }
 }
 
@@ -144,6 +149,8 @@ function joinParty() {
   }
   router.push(`/party/${code}`)
 }
+
+const canJoin = computed(() => partyCode.value.trim().replace(/[^a-zA-Z0-9]/g, '').length > 0)
 </script>
 
 <template>
@@ -155,29 +162,52 @@ function joinParty() {
     </div>
 
     <main class="action-cards">
-      <div class="action-card card card-interactive" @click="createParty" role="button" tabindex="0" @keydown.enter.prevent="createParty" @keydown.space.prevent="createParty">
-        <div class="card-icon" aria-hidden="true">+</div>
-        <h2>{{ t('interface.index.create_party') }}</h2>
-        <p>{{ t('interface.index.start_a_new_watch_party_and_invite_friends_to_join') }}</p>
-        <button class="btn btn-primary card-action" type="button">{{ t('interface.index.create_party') }}</button>
-      </div>
+      <section class="action-card card action-card-create">
+        <div class="card-top">
+          <div class="card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+          </div>
+          <div>
+            <h2>{{ t('interface.index.create_party') }}</h2>
+            <p>{{ t('interface.index.start_a_new_watch_party_and_invite_friends_to_join') }}</p>
+          </div>
+        </div>
+        <button
+          class="btn btn-primary card-action"
+          type="button"
+          :disabled="creating"
+          @click="createParty"
+        >
+          {{ creating ? t('interface.index.creating_party') : t('interface.index.create_party') }}
+        </button>
+      </section>
 
-      <div class="action-card card">
-        <div class="card-icon" aria-hidden="true">#</div>
-        <h2>{{ t('interface.index.join_party') }}</h2>
-        <p>{{ t('interface.index.enter_a_party_code_to_join_an_existing_watch_party') }}</p>
-        <div class="join-form">
+      <section class="action-card card">
+        <div class="card-top">
+          <div class="card-icon card-icon-secondary" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+          </div>
+          <div>
+            <h2>{{ t('interface.index.join_party') }}</h2>
+            <p>{{ t('interface.index.enter_a_party_code_to_join_an_existing_watch_party') }}</p>
+          </div>
+        </div>
+        <form class="join-form" @submit.prevent="joinParty">
+          <label class="sr-only" for="party-code-input">{{ t('interface.index.party_code') }}</label>
           <input
+            id="party-code-input"
             v-model="partyCode"
-            @keypress.enter="joinParty"
             :placeholder="t('interface.index.party_code')"
             type="text"
             maxlength="6"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
             :aria-label="t('interface.index.party_code')"
           />
-          <button @click="joinParty" class="btn btn-secondary" type="button">{{ t('interface.index.join') }}</button>
-        </div>
-      </div>
+          <button class="btn btn-secondary" type="submit" :disabled="!canJoin">{{ t('interface.index.join') }}</button>
+        </form>
+      </section>
     </main>
 
     <div class="index-toolbar">
@@ -223,7 +253,7 @@ function joinParty() {
       <p class="ap-hint">{{ t('interface.index.joining_a_party_that_is_mid_playback_asks_the_current_watchers_to_let_you_in') }}</p>
     </section>
 
-    <div v-if="displayedStatus" class="status-msg">{{ displayedStatus }}</div>
+    <div v-if="displayedStatus" class="status-msg" role="status" aria-live="polite">{{ displayedStatus }}</div>
 
     <EmbyLoginModal
       v-if="showCreateModal"

@@ -875,7 +875,6 @@ onMounted(() => {
   background: #67e8f9;
   box-shadow: 0 0 18px var(--accent-primary-glow);
 }
-</style>
 
 @media (max-width: 1100px) {
   .video-controls {
@@ -899,3 +898,4 @@ onMounted(() => {
     left: 0;
   }
 }
+</style>
