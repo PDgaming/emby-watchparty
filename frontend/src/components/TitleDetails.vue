@@ -8,73 +8,8 @@
            own heading. That cost four vertical bands for one set of controls,
            and their position moved with the length of the overview above them,
            so on a long synopsis they were pushed off the fold entirely. -->
-      <section
-        v-if="details"
-        class="detail-toolbar"
-        @mouseleave="scheduleSectionClose"
-        @mouseenter="cancelSectionClose"
-        @keydown.esc="closeSection"
-      >
-        <div class="toolbar-group section-buttons">
-          <button
-            v-for="section in optionalSections"
-            :key="section.id"
-            type="button"
-            :data-section="section.id"
-            class="section-btn"
-            :class="{ active: openSection === section.id }"
-            :aria-expanded="openSection === section.id"
-            :aria-controls="`section-panel-${section.id}`"
-            @click="toggleSection(section.id)"
-          >
-            {{ section.label }}
-          </button>
-
-          <div
-            v-if="openSection"
-            :id="`section-panel-${openSection}`"
-            class="section-popover"
-            role="dialog"
-            :aria-label="openSectionLabel"
-          >
-            <header class="section-popover-head">
-              <h4>{{ openSectionLabel }}</h4>
-              <button
-                type="button"
-                class="section-close"
-                :aria-label="t('library.close')"
-                @click="closeSection"
-              >
-                ×
-              </button>
-            </header>
-            <p v-if="sectionErrors[openSection]" role="alert">{{ sectionErrors[openSection] }}</p>
-            <p v-else-if="sectionLoading === openSection" role="status">
-              {{ t(`library.loading_${openSection}`) }}
-            </p>
-            <ul v-else-if="sectionItems[openSection]?.length" class="section-grid">
-              <li v-for="item in sectionItems[openSection]" :key="item.Id">
-                <button type="button" class="section-item" @click="$emit('open', item)">
-                  <span class="section-thumb">
-                    <img
-                      v-if="item.ImageTags?.Primary"
-                      :src="api.imageUrl(item.Id, 'Primary', { maxWidth: 120, maxHeight: 180, quality: 80 })"
-                      :alt="''"
-                      loading="lazy"
-                    />
-                    <span v-else class="section-thumb-fallback">{{ item.Name.charAt(0) }}</span>
-                  </span>
-                  <span class="section-text">
-                    <span class="section-name">{{ item.Name }}</span>
-                    <span v-if="itemMeta(item)" class="section-meta">{{ itemMeta(item) }}</span>
-                  </span>
-                </button>
-              </li>
-            </ul>
-            <p v-else class="section-empty">{{ t('library.none_available') }}</p>
-          </div>
-        </div>
-
+      <section v-if="details" class="detail-toolbar" @mouseleave="scheduleSectionClose" @mouseenter="cancelSectionClose"
+        @keydown.esc="closeSection">
         <!-- Same row, divider between. Seasons load with the title, so this
              appears without anyone pressing anything; the button survives only
              as the way back from a failure. The error sits outside the loaded
@@ -83,22 +18,13 @@
         <div v-if="details?.Type === 'Series'" class="toolbar-group series-group">
           <p v-if="seriesError" class="toolbar-error" role="alert">{{ seriesError }}</p>
           <p v-if="seasonsLoading && !seasonsLoaded" role="status">{{ t('library.loading_seasons') }}</p>
-          <button
-            v-else-if="!seasonsLoaded"
-            type="button"
-            data-section="seasons"
-            @click="loadSeasons()"
-          >
+          <button v-else-if="!seasonsLoaded" type="button" data-section="seasons" @click="loadSeasons()">
             {{ seriesError ? t('library.retry') : t('library.load_seasons') }}
           </button>
           <div v-else class="series-pickers">
             <label>
               {{ t('library.season') }}
-              <select
-                v-model="selectedSeason"
-                :aria-label="t('library.season')"
-                @change="selectSeason(selectedSeason)"
-              >
+              <select v-model="selectedSeason" :aria-label="t('library.season')" @change="selectSeason(selectedSeason)">
                 <option v-for="season in seasons" :key="season.Id" :value="season.Id">
                   {{ season.Name }}
                 </option>
@@ -107,29 +33,17 @@
 
             <label>
               {{ t('library.episode') }}
-              <select
-                v-model="chosenEpisode"
-                :aria-label="t('library.episode')"
-                :disabled="episodesLoading || !episodes.length"
-                @change="openChosenEpisode"
-              >
+              <select v-model="chosenEpisode" :aria-label="t('library.episode')"
+                :disabled="episodesLoading || !episodes.length" @change="openChosenEpisode">
                 <option value="">
-                  {{ episodesLoading ? t('library.loading_33ce41') : episodes.length ? t('library.choose_an_episode') : t('library.no_episodes') }}
+                  {{ episodesLoading ? t('library.loading_33ce41') : episodes.length ? t('library.choose_an_episode') :
+                    t('library.no_episodes') }}
                 </option>
-                <option
-                  v-for="episode in episodes"
-                  :key="episode.Id"
-                  :value="episode.Id"
-                  :data-episode-id="episode.Id"
-                >
+                <option v-for="episode in episodes" :key="episode.Id" :value="episode.Id" :data-episode-id="episode.Id">
                   {{ episodeLabel(episode) }}
                 </option>
               </select>
             </label>
-
-            <p v-if="episodes.length" class="series-count">
-              {{ t('library.count_episode_count_episodes', { count: episodes.length }) }}
-            </p>
           </div>
         </div>
       </section>
@@ -137,22 +51,13 @@
     <div v-if="loading" role="status">{{ t('library.loading_title') }}</div>
     <div v-else-if="error" role="alert">{{ error }}</div>
     <template v-else-if="details">
-      <header
-        class="detail-hero"
+      <header class="detail-hero"
         :class="{ 'has-backdrop': !!details.BackdropImageTags?.length, 'has-preview': previewSupported }"
-        :style="details.BackdropImageTags?.length ? { backgroundImage: `url(${backdropUrl})` } : {}"
-      >
-        <ShowBackgroundPreview
-          v-if="previewSupported"
-          :key="details.Id"
-          :item-id="details.Id"
-        />
-        <img
-          v-if="details.ImageTags?.Primary"
-          class="detail-poster"
+        :style="details.BackdropImageTags?.length ? { backgroundImage: `url(${backdropUrl})` } : {}">
+        <ShowBackgroundPreview v-if="previewSupported" :key="details.Id" :item-id="details.Id" />
+        <img v-if="details.ImageTags?.Primary" class="detail-poster"
           :src="api.imageUrl(details.Id, 'Primary', { maxWidth: 480, maxHeight: 720, quality: 90 })"
-          :alt="`${details.Name} poster`"
-        />
+          :alt="`${details.Name} poster`" />
         <div>
           <h2>{{ details.Name }}</h2>
           <p v-if="tagline" class="tagline">{{ tagline }}</p>
@@ -168,12 +73,7 @@
             <!-- Opens the version / audio / subtitle / quality / binge panel;
                  "Start watch party" inside it is what actually plays. Calling
                  this one Play promised playback it does not deliver. -->
-            <button
-              v-if="playable"
-              class="play-title"
-              type="button"
-              @click="openPlaybackOptions"
-            >
+            <button v-if="playable" class="play-title" type="button" @click="openPlaybackOptions">
               {{ t('library.set_up_playback') }}
             </button>
             <button v-if="browsable" type="button" @click="$emit('browse', details)">
@@ -181,20 +81,11 @@
             </button>
           </div>
           <div v-if="isHost" :aria-label="t('library.personal_actions')" class="personal-actions">
-            <button
-              class="favorite-action"
-              type="button"
-              :disabled="busyActions.has('favorite')"
-              @click="toggleFavorite"
-            >
+            <button class="favorite-action" type="button" :disabled="busyActions.has('favorite')"
+              @click="toggleFavorite">
               {{ details.UserData?.IsFavorite ? t('library.remove_favorite') : t('library.favorite') }}
             </button>
-            <button
-              class="played-action"
-              type="button"
-              :disabled="busyActions.has('played')"
-              @click="togglePlayed"
-            >
+            <button class="played-action" type="button" :disabled="busyActions.has('played')" @click="togglePlayed">
               {{ details.UserData?.Played ? t('library.mark_unplayed') : t('library.mark_played') }}
             </button>
             <button type="button" :disabled="busyActions.has('playlists')" @click="openPlaylists">
@@ -212,14 +103,16 @@
                 </option>
               </select>
             </label>
-            <button type="button" :disabled="!selectedPlaylist || busyActions.has('playlist-add')" @click="addToPlaylist">
+            <button type="button" :disabled="!selectedPlaylist || busyActions.has('playlist-add')"
+              @click="addToPlaylist">
               {{ t('library.add') }}
             </button>
             <label>
               {{ t('library.new_playlist') }}
               <input v-model="newPlaylistName" :aria-label="t('library.new_playlist_name')" />
             </label>
-            <button type="button" :disabled="!newPlaylistName.trim() || busyActions.has('playlist-create')" @click="createAndAddPlaylist">
+            <button type="button" :disabled="!newPlaylistName.trim() || busyActions.has('playlist-create')"
+              @click="createAndAddPlaylist">
               {{ t('library.create_and_add') }}
             </button>
           </div>
@@ -238,20 +131,23 @@
               <label>
                 {{ t('library.quality') }}
                 <select v-model="selectedQuality" :aria-label="t('library.quality')">
-                  <option v-for="option in qualities" :key="option.id" :value="option.id">{{ qualityLabel(option) }}</option>
+                  <option v-for="option in qualities" :key="option.id" :value="option.id">{{ qualityLabel(option) }}
+                  </option>
                 </select>
               </label>
               <label v-if="streams.audio.length">
                 {{ t('library.audio') }}
                 <select v-model.number="selectedAudio" :aria-label="t('library.audio')">
-                  <option v-for="track in streams.audio" :key="track.index" :value="track.index">{{ streamLabel(track) }}</option>
+                  <option v-for="track in streams.audio" :key="track.index" :value="track.index">{{ streamLabel(track)
+                  }}</option>
                 </select>
               </label>
               <label>
                 {{ t('library.subtitles') }}
                 <select v-model.number="selectedSubtitle" :aria-label="t('library.subtitles')">
                   <option :value="-1">{{ t('library.off') }}</option>
-                  <option v-for="track in streams.subtitles" :key="track.index" :value="track.index">{{ streamLabel(track) }}</option>
+                  <option v-for="track in streams.subtitles" :key="track.index" :value="track.index">{{
+                    streamLabel(track) }}</option>
                 </select>
               </label>
               <label v-if="resumeSeconds > 0">
@@ -265,26 +161,36 @@
                 <ToggleSwitch v-model="binge" :label="t('library.binge_next_episodes')" />
                 <span>{{ t('library.binge_next_episodes') }}</span>
               </span>
-              <button class="start-playback" type="button" @click="startPlayback">{{ t('library.start_watch_party') }}</button>
+              <button class="start-playback" type="button" @click="startPlayback">{{ t('library.start_watch_party')
+              }}</button>
             </template>
           </div>
         </div>
       </header>
 
-      <section v-if="details.Overview"><h3>{{ t('library.overview') }}</h3><p>{{ details.Overview }}</p></section>
+      <section v-if="details.Overview">
+        <h3>{{ t('library.overview') }}</h3>
+        <p>{{ details.Overview }}</p>
+      </section>
       <section v-if="details.People?.length">
         <h3>{{ t('library.cast_crew') }}</h3>
-        <p>{{ details.People.map((person) => person.Name).filter(Boolean).join(' · ') }}</p>
+        <p>{{details.People.map((person) => person.Name).filter(Boolean).join(' · ')}}</p>
       </section>
-      <section v-if="details.Studios?.length"><h3>{{ t('library.studios') }}</h3><p>{{ details.Studios.map((studio) => studio.Name).join(' · ') }}</p></section>
-      <section v-if="tagNames.length"><h3>{{ t('library.tags') }}</h3><p>{{ tagNames.join(' · ') }}</p></section>
+      <section v-if="details.Studios?.length">
+        <h3>{{ t('library.studios') }}</h3>
+        <p>{{details.Studios.map((studio) => studio.Name).join(' · ')}}</p>
+      </section>
+      <section v-if="tagNames.length">
+        <h3>{{ t('library.tags') }}</h3>
+        <p>{{ tagNames.join(' · ') }}</p>
+      </section>
     </template>
   </article>
 </template>
 
 <script setup lang="ts">
 import { t } from '@/i18n'
-import { mediaKindLabel, qualityLabel } from '@/i18n/filters'
+import { qualityLabel } from '@/i18n/filters'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import {
   api,
@@ -320,20 +226,12 @@ function streamLabel(track: { title: string; displayLanguage: string; language: 
   const base = track.displayLanguage || track.language || t('library.unknown')
   return track.title && track.title !== base ? `${base} (${track.title})` : track.title || base
 }
-const optionalSections = computed<Array<{ id: ItemSection; label: string }>>(() => [
-  { id: 'related', label: t('library.related_titles') },
-  { id: 'extras', label: t('library.extras') },
-  { id: 'trailers', label: t('library.trailers') },
-])
 const sectionItems = ref<Partial<Record<ItemSection, LibraryItem[]>>>({})
 const sectionErrors = ref<Partial<Record<ItemSection, string>>>({})
 const sectionLoading = ref<ItemSection | null>(null)
 
 // Which optional section is showing. Exactly one, or none.
 const openSection = ref<ItemSection | null>(null)
-const openSectionLabel = computed(
-  () => optionalSections.value.find((section) => section.id === openSection.value)?.label ?? '',
-)
 let sectionCloseTimer: ReturnType<typeof setTimeout> | null = null
 
 function cancelSectionClose() {
@@ -358,31 +256,6 @@ function scheduleSectionClose() {
   sectionCloseTimer = setTimeout(closeSection, 400)
 }
 
-/** Year, runtime and type, whichever the row actually carries. */
-function itemMeta(item: LibraryItem): string {
-  const parts: string[] = []
-  if (item.ProductionYear) parts.push(String(item.ProductionYear))
-  const ticks = item.RunTimeTicks
-  if (ticks) {
-    const minutes = Math.round(ticks / 600_000_000)
-    parts.push(minutes >= 60 ? t('library.runtime_hours', { hours: Math.floor(minutes / 60), minutes: minutes % 60 }) : t('library.runtime_minutes', { minutes }))
-  }
-  // Only when it adds something: a Related list is mostly Movies, and
-  // repeating "Movie" on every row is noise.
-  if (item.Type && item.Type !== 'Movie') parts.push(mediaKindLabel(item.Type))
-  return parts.join(' · ')
-}
-
-function toggleSection(section: ItemSection) {
-  cancelSectionClose()
-  if (openSection.value === section) {
-    closeSection()
-    return
-  }
-  openSection.value = section
-  // Cached after the first fetch, so reopening is instant.
-  void loadSection(section)
-}
 const busyActions = ref(new Set<string>())
 const mutationError = ref('')
 const showPlaylists = ref(false)
@@ -673,24 +546,6 @@ async function selectSeason(seasonId: string) {
   }
 }
 
-async function loadSection(section: ItemSection) {
-  if (sectionItems.value[section] || sectionControllers.has(section)) return
-  const sectionController = new AbortController()
-  sectionControllers.set(section, sectionController)
-  sectionLoading.value = section
-  delete sectionErrors.value[section]
-  try {
-    const response = await api.itemSection(props.item.Id, section, sectionController.signal)
-    sectionItems.value[section] = response.items
-  } catch (cause) {
-    if (sectionController.signal.aborted) return
-    sectionErrors.value[section] = cause instanceof Error ? cause.message : t('library.section_unavailable', { section: optionalSections.value.find((candidate) => candidate.id === section)?.label ?? section })
-  } finally {
-    sectionControllers.delete(section)
-    if (sectionLoading.value === section) sectionLoading.value = null
-  }
-}
-
 watch(() => props.item.Id, () => void load(), { immediate: true })
 onUnmounted(() => {
   cancelSectionClose()
@@ -701,7 +556,11 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.title-details { display: grid; gap: 1rem; }
+.title-details {
+  display: grid;
+  gap: 1rem;
+}
+
 .title-details button {
   padding: .5rem .8rem;
   border: 1px solid var(--border-subtle);
@@ -711,10 +570,26 @@ onUnmounted(() => {
   font: 600 .8rem var(--font-sans);
   cursor: pointer;
 }
-.title-details button:hover:not(:disabled) { background: var(--bg-surface-hover); border-color: var(--border-hover); }
-.title-details button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.title-details button:disabled { cursor: wait; opacity: .6; }
-.back-to-library { justify-self: start; }
+
+.title-details button:hover:not(:disabled) {
+  background: var(--bg-surface-hover);
+  border-color: var(--border-hover);
+}
+
+.title-details button:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.title-details button:disabled {
+  cursor: wait;
+  opacity: .6;
+}
+
+.back-to-library {
+  justify-self: start;
+}
+
 .detail-hero {
   --detail-backdrop-shade: linear-gradient(100deg, rgba(8, 9, 14, .94) 0%, rgba(8, 9, 14, .88) 38%, rgba(8, 9, 14, .7) 68%, rgba(8, 9, 14, .45) 100%);
   display: grid;
@@ -758,11 +633,22 @@ onUnmounted(() => {
 }
 
 /* Above the scrim. Without this the grid children paint underneath it. */
-.detail-hero > * { position: relative; z-index: 1; }
-.detail-hero.has-preview::before { display: none; }
+.detail-hero>* {
+  position: relative;
+  z-index: 1;
+}
+
+.detail-hero.has-preview::before {
+  display: none;
+}
+
 /* No stacking context on the preview wrapper: its video and scrim stay below
    the copy, while its controls can sit above the stretched grid cells. */
-.detail-hero > .show-background-preview { position: absolute; inset: 0; z-index: auto; }
+.detail-hero>.show-background-preview {
+  position: absolute;
+  inset: 0;
+  z-index: auto;
+}
 
 /* Cheap second line of defence for the largest text, which is the part that
    overhangs furthest into the lighter half of the gradient. Only with a
@@ -771,14 +657,30 @@ onUnmounted(() => {
    more air between the title, tagline, facts and genres than between the
    action rows below them, which is what made the buttons look crushed
    together by comparison. */
-.detail-hero h2 { margin: 0 0 .3rem; }
-.detail-hero .tagline { margin: 0 0 .45rem; }
-.detail-hero .facts { margin: 0 0 .35rem; }
-.detail-hero .facts + p { margin: 0; }
+.detail-hero h2 {
+  margin: 0 0 .3rem;
+}
 
-.detail-hero.has-backdrop h2 { text-shadow: 0 1px 3px rgba(0, 0, 0, .75); }
+.detail-hero .tagline {
+  margin: 0 0 .45rem;
+}
+
+.detail-hero .facts {
+  margin: 0 0 .35rem;
+}
+
+.detail-hero .facts+p {
+  margin: 0;
+}
+
+.detail-hero.has-backdrop h2 {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .75);
+}
+
 .detail-hero.has-backdrop .facts,
-.detail-hero.has-backdrop .tagline { text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+.detail-hero.has-backdrop .tagline {
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
+}
 
 /* Buttons carried the same problem: a translucent fill reads as whatever is
    behind it, so they disappeared over bright artwork. An opaque surface of
@@ -789,29 +691,68 @@ onUnmounted(() => {
   color: var(--text-primary, #f2f4f8);
   backdrop-filter: blur(3px);
 }
-.detail-hero button:hover:not(:disabled) { background: rgba(30, 33, 44, .94); }
-.detail-hero button:disabled { opacity: .55; }
-/* The primary action keeps its accent fill, which is already opaque. */
-.detail-hero .play-title, .detail-hero .start-playback { backdrop-filter: none; }
 
-.detail-hero select, .detail-hero input {
+.detail-hero button:hover:not(:disabled) {
+  background: rgba(30, 33, 44, .94);
+}
+
+.detail-hero button:disabled {
+  opacity: .55;
+}
+
+/* The primary action keeps its accent fill, which is already opaque. */
+.detail-hero .play-title,
+.detail-hero .start-playback {
+  backdrop-filter: none;
+}
+
+.detail-hero select,
+.detail-hero input {
   background: rgba(18, 20, 28, .9);
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, .18));
   color: var(--text-primary, #f2f4f8);
 }
 
-.detail-poster { width: 100%; border-radius: 8px; }
-.facts, .primary-actions, .personal-actions { display: flex; gap: .65rem; flex-wrap: wrap; }
+.detail-poster {
+  width: 100%;
+  border-radius: 8px;
+}
+
+.facts,
+.primary-actions,
+.personal-actions {
+  display: flex;
+  gap: .65rem;
+  flex-wrap: wrap;
+}
+
 /* The two action rows had gap between buttons but nothing between the rows
    themselves, so Browse sat directly on top of Favorite with the borders
    touching. The row gap is larger than the button gap on purpose: it is what
    makes them read as two groups rather than one wrapped set. */
-.primary-actions { margin-top: .9rem; }
-.personal-actions { margin-top: .65rem; }
+.primary-actions {
+  margin-top: .9rem;
+}
+
+.personal-actions {
+  margin-top: .65rem;
+}
+
 .detail-hero .primary-actions button,
-.detail-hero .personal-actions button { padding: .45rem .9rem; line-height: 1.25; }
-.play-title, .start-playback { background: var(--accent-primary) !important; border-color: transparent !important; color: var(--bg-deep) !important; }
-.playlist-picker, .playback-options {
+.detail-hero .personal-actions button {
+  padding: .45rem .9rem;
+  line-height: 1.25;
+}
+
+.play-title,
+.start-playback {
+  background: var(--accent-primary) !important;
+  border-color: transparent !important;
+  color: var(--bg-deep) !important;
+}
+
+.playlist-picker,
+.playback-options {
   display: flex;
   align-items: end;
   gap: .65rem;
@@ -844,7 +785,14 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
 }
-.playlist-picker label, .playback-options label { display: grid; gap: .25rem; color: var(--text-secondary); font-size: .8rem; }
+
+.playlist-picker label,
+.playback-options label {
+  display: grid;
+  gap: .25rem;
+  color: var(--text-secondary);
+  font-size: .8rem;
+}
 
 /* The shared ToggleSwitch, matching the rest of the app, rather than a bare
    checkbox. It was previously an unstyled input inside a <label>, which the
@@ -878,8 +826,12 @@ onUnmounted(() => {
   cursor: pointer;
   transition: border-color var(--transition-fast, .15s);
 }
+
 .binge-toggle:hover,
-.binge-toggle:focus-within { border-color: var(--accent-primary, #00e0ff); }
+.binge-toggle:focus-within {
+  border-color: var(--accent-primary, #00e0ff);
+}
+
 /* One row for both control groups. Two stacked sections with their own
    headings cost four vertical bands for a single set of controls, on a page
    whose whole complaint was that it kept extending downwards. */
@@ -894,7 +846,6 @@ onUnmounted(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: .5rem .9rem;
-  margin-bottom: 1rem;
 }
 
 .detail-topbar .back-to-library {
@@ -929,17 +880,25 @@ onUnmounted(() => {
    dropped once the row wraps, where it would sit sideways. */
 .series-group {
   margin-left: auto;
-  border-left: 1px solid var(--border-subtle);
   padding-left: 1.25rem;
 }
 
 /* Anchor for the absolutely-positioned popover, so it floats relative to the
    button row rather than the page. */
-.section-buttons { position: relative; }
+.section-buttons {
+  position: relative;
+}
 
-.toolbar-error { margin: 0; color: var(--color-danger, #ff6b6b); font-size: .85rem; }
+.toolbar-error {
+  margin: 0;
+  color: var(--color-danger, #ff6b6b);
+  font-size: .85rem;
+}
 
-.section-btn { margin: 0; }
+.section-btn {
+  margin: 0;
+}
+
 .section-btn.active {
   border-color: var(--color-accent-cyan, #00e0ff);
   box-shadow: 0 0 0 2px rgba(0, 224, 255, .2);
@@ -965,7 +924,7 @@ onUnmounted(() => {
   border-radius: 14px;
   padding: .75rem .9rem .9rem;
   box-shadow: 0 18px 42px rgba(0, 0, 0, .6),
-              0 0 0 1px rgba(0, 224, 255, .1) inset;
+    0 0 0 1px rgba(0, 224, 255, .1) inset;
 }
 
 .section-popover-head {
@@ -982,11 +941,13 @@ onUnmounted(() => {
   background: var(--bg-secondary, #181820);
   border-bottom: 1px solid var(--border-subtle);
 }
+
 .section-popover-head h4 {
   margin: 0;
   font-size: .95rem;
   letter-spacing: .02em;
 }
+
 .section-close {
   background: none;
   border: none;
@@ -996,9 +957,17 @@ onUnmounted(() => {
   padding: 0 .25rem;
   cursor: pointer;
 }
-.section-close:hover, .section-close:focus-visible { color: var(--text-primary); }
 
-.section-popover ul { list-style: none; margin: 0; padding: 0; }
+.section-close:hover,
+.section-close:focus-visible {
+  color: var(--text-primary);
+}
+
+.section-popover ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
 
 .section-grid {
   display: grid;
@@ -1020,8 +989,11 @@ onUnmounted(() => {
   cursor: pointer;
   font: inherit;
 }
+
 .section-item:hover,
-.section-item:focus-visible { background: var(--bg-surface, rgba(255, 255, 255, .06)); }
+.section-item:focus-visible {
+  background: var(--bg-surface, rgba(255, 255, 255, .06));
+}
 
 .section-thumb {
   flex: 0 0 auto;
@@ -1033,19 +1005,41 @@ onUnmounted(() => {
   display: grid;
   place-items: center;
 }
-.section-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.section-thumb-fallback { color: var(--text-secondary, #9aa0aa); font-size: .9rem; }
 
-.section-text { display: flex; flex-direction: column; gap: .1rem; min-width: 0; }
+.section-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.section-thumb-fallback {
+  color: var(--text-secondary, #9aa0aa);
+  font-size: .9rem;
+}
+
+.section-text {
+  display: flex;
+  flex-direction: column;
+  gap: .1rem;
+  min-width: 0;
+}
+
 .section-name {
   /* Long titles truncate rather than reflowing the whole grid row. */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.section-meta { font-size: .78rem; color: var(--text-secondary, #9aa0aa); }
 
-.section-empty { margin: 0; color: var(--text-secondary, #9aa0aa); }
+.section-meta {
+  font-size: .78rem;
+  color: var(--text-secondary, #9aa0aa);
+}
+
+.section-empty {
+  margin: 0;
+  color: var(--text-secondary, #9aa0aa);
+}
 
 .series-pickers {
   display: flex;
@@ -1053,27 +1047,78 @@ onUnmounted(() => {
   align-items: center;
   gap: .4rem .75rem;
 }
+
 /* Label beside the control, not above it: stacking them added a second line
    to a row that exists to be one line. */
-.series-pickers label { display: flex; align-items: center; gap: .4rem; }
-.series-pickers select { min-width: 9rem; max-width: 18rem; }
-.series-count { margin: 0; color: var(--text-secondary, #9aa0aa); font-size: .82rem; }
+.series-pickers label {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.series-pickers select {
+  min-width: 9rem;
+  max-width: 18rem;
+}
+
+.series-count {
+  margin: 0;
+  color: var(--text-secondary, #9aa0aa);
+  font-size: .82rem;
+}
 
 @media (max-width: 720px) {
-  .series-group { border-left: none; padding-left: 0; }
+  .series-group {
+    border-left: none;
+    padding-left: 0;
+  }
 }
 
 @media (max-width: 640px) {
-  .section-popover { width: calc(100vw - 2rem); }
-  .section-grid { grid-template-columns: 1fr; }
+  .section-popover {
+    width: calc(100vw - 2rem);
+  }
+
+  .section-grid {
+    grid-template-columns: 1fr;
+  }
 }
-.tagline { font-style: italic; }
-@media (max-width: 900px) { .detail-hero { grid-template-columns: 1fr; } .detail-poster { max-width: 16rem; } }
+
+.tagline {
+  font-style: italic;
+}
+
+@media (max-width: 900px) {
+  .detail-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-poster {
+    max-width: 16rem;
+  }
+}
+
 @media (max-width: 640px) {
-  .detail-hero { grid-template-columns: 1fr; }
-  .detail-poster { max-width: 12rem; }
-  .detail-actions { flex-direction: column; align-items: stretch; }
-  .detail-actions .btn { width: 100%; justify-content: center; }
-  .episode-row { grid-template-columns: 1fr; }
+  .detail-hero {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-poster {
+    max-width: 12rem;
+  }
+
+  .detail-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .detail-actions .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .episode-row {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

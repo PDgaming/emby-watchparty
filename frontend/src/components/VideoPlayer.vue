@@ -280,21 +280,9 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
 
 <template>
   <div class="video-player">
-    <video
-      id="videoElement"
-      ref="videoEl"
-      :title="title"
-      controls
-      playsinline
-      @play="onPlay"
-      @pause="onPause"
-      @seeking="onSeeking"
-      @seeked="onSeeked"
-      @timeupdate="onTimeupdate"
-      @ended="onEnded"
-      @waiting="onWaiting"
-      @canplay="onCanPlay"
-    />
+    <video id="videoElement" ref="videoEl" :title="title" controls playsinline @play="onPlay" @pause="onPause"
+      @seeking="onSeeking" @seeked="onSeeked" @timeupdate="onTimeupdate" @ended="onEnded" @waiting="onWaiting"
+      @canplay="onCanPlay" />
     <div v-if="isBuffering" class="loading-overlay">
       <span class="spinner" />
     </div>
@@ -308,7 +296,6 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   /* Fill the height left in .video-wrapper after the controls bar and
      info block; min-height:0 lets it shrink below the video's intrinsic
      height instead of forcing overflow (which clipped the top). */
-  flex: 1;
   min-height: 0;
   background: #000;
 }

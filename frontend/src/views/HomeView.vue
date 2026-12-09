@@ -3,7 +3,7 @@ import IndexView from './IndexView.vue'
 </script>
 
 <template>
-  <main>
+  <main class="min-w-0">
     <IndexView />
   </main>
 </template>

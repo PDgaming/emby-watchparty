@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
 import { qualityLabel } from '@/i18n/filters'
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { api } from '@/api/client'
 
 interface AudioStream {
@@ -333,10 +333,6 @@ function onSkipIntro() {
   }
 }
 
-function onJump(seconds: number) {
-  emit('jump', seconds)
-}
-
 // ----- Jump-to-timestamp popover ------------------------------------
 // Clicking the "Jump/Seek" label opens a small popover with a single
 // input. The host types a timestamp + Enter (or clicks Go) to seek
@@ -422,13 +418,6 @@ function formatSeconds(total: number): string {
   return `${mm}:${ss.toString().padStart(2, '0')}`
 }
 
-async function openSeekPopover() {
-  seekPopoverOpen.value = true
-  seekInput.value = ''
-  await nextTick()
-  seekInputEl.value?.focus()
-}
-
 function closeSeekPopover() {
   seekPopoverOpen.value = false
   seekInput.value = ''
@@ -507,10 +496,19 @@ onMounted(() => {
 <template>
   <div class="video-controls">
     <div class="controls-main">
+
       <div class="control-group" v-if="versions.length > 1">
         <label for="version-select">{{ t('library.version') }}</label>
         <select id="version-select" v-model="selectedVersion" @change="onVersionChange">
           <option v-for="version in versions" :key="version.id" :value="version.id">{{ version.name }}</option>
+        </select>
+      </div>
+      <div class="control-group" v-if="qualityOptions.length">
+        <label for="quality-select">{{ t('library.quality') }}</label>
+        <select id="quality-select" v-model="selectedQuality" @change="onQualityChange">
+          <option v-for="option in qualityOptions" :key="option.id" :value="option.id">
+            {{ qualityLabel(option) }}
+          </option>
         </select>
       </div>
       <div class="control-group" v-if="audioTracks.length">
@@ -521,7 +519,6 @@ onMounted(() => {
           </option>
         </select>
       </div>
-
       <div class="control-group" v-if="subtitleTracks.length">
         <label for="subtitle-select">{{ t('library.subtitles') }}</label>
         <select id="subtitle-select" v-model="selectedSubtitle" @change="onSubtitleChange">
@@ -531,59 +528,26 @@ onMounted(() => {
           </option>
         </select>
       </div>
-
-      <div class="control-group" v-if="qualityOptions.length">
-        <label for="quality-select">{{ t('library.quality') }}</label>
-        <select id="quality-select" v-model="selectedQuality" @change="onQualityChange">
-          <option v-for="option in qualityOptions" :key="option.id" :value="option.id">
-            {{ qualityLabel(option) }}
-          </option>
-        </select>
-      </div>
     </div>
 
     <div class="controls-side">
-      <button
-        v-if="bingeVisible && bingeAvailable"
-        class="binge-btn"
-      :class="{ active: bingeActive }"
-      :title="bingeActive ? t('library.binge_watch_on_auto_advance_enabled_click_to_turn_off') : t('library.binge_watch_off_click_to_auto_play_the_next_episode_when_this_one_ends')"
-      @click="emit('toggle-binge')"
-    >
-      <span class="binge-dot" />
-      {{ t(bingeActive ? 'library.binge_on' : 'library.binge_off') }}
-    </button>
-
-    <div class="jump-group" ref="seekRoot">
-      <button class="jump-btn" @click="onJump(-30)" :title="t('library.back_30_seconds')">{{ t('library.30s') }}</button>
-      <button class="jump-btn" @click="onJump(-10)" :title="t('library.back_10_seconds')">{{ t('library.10s') }}</button>
-      <button
-        class="jump-label-btn"
-        :class="{ open: seekPopoverOpen }"
-        :title="seekPopoverOpen ? t('library.close_timestamp_jump') : t('library.jump_to_a_specific_timestamp')"
-        @click="seekPopoverOpen ? closeSeekPopover() : openSeekPopover()"
-      >
-        {{ t('library.jump_seek') }}
+      <button v-if="bingeVisible && bingeAvailable" class="binge-btn" :class="{ active: bingeActive }"
+        :title="bingeActive ? t('library.binge_watch_on_auto_advance_enabled_click_to_turn_off') : t('library.binge_watch_off_click_to_auto_play_the_next_episode_when_this_one_ends')"
+        @click="emit('toggle-binge')">
+        <span class="binge-dot" />
+        {{ t(bingeActive ? 'library.binge_on' : 'library.binge_off') }}
       </button>
-      <button class="jump-btn" @click="onJump(10)" :title="t('library.forward_10_seconds')">{{ t('library.10s_5497f4') }}</button>
-      <button class="jump-btn" @click="onJump(30)" :title="t('library.forward_30_seconds')">{{ t('library.30s_b80aec') }}</button>
 
-      <div v-if="seekPopoverOpen" class="seek-popover" role="dialog" :aria-label="t('library.jump_to_timestamp')">
-        <input
-          ref="seekInputEl"
-          v-model="seekInput"
-          type="text"
-          inputmode="numeric"
-          :placeholder="t('library.1_04_07_or_10407')"
-          class="seek-input"
-          @keydown="onSeekKey"
-        />
-        <div class="seek-preview" v-if="seekPreview">→ {{ seekPreview }}</div>
-        <div class="seek-actions">
-          <button class="seek-go" :disabled="!seekValid" @click="commitSeek">{{ t('library.go') }}</button>
-          <button class="seek-cancel" @click="closeSeekPopover">{{ t('library.cancel') }}</button>
+      <div class="jump-group" ref="seekRoot">
+        <div v-if="seekPopoverOpen" class="seek-popover" role="dialog" :aria-label="t('library.jump_to_timestamp')">
+          <input ref="seekInputEl" v-model="seekInput" type="text" inputmode="numeric"
+            :placeholder="t('library.1_04_07_or_10407')" class="seek-input" @keydown="onSeekKey" />
+          <div class="seek-preview" v-if="seekPreview">→ {{ seekPreview }}</div>
+          <div class="seek-actions">
+            <button class="seek-go" :disabled="!seekValid" @click="commitSeek">{{ t('library.go') }}</button>
+            <button class="seek-cancel" @click="closeSeekPopover">{{ t('library.cancel') }}</button>
+          </div>
         </div>
-      </div>
       </div>
 
       <button v-show="showIntroButton" class="skip-intro-btn" @click="onSkipIntro">
@@ -747,7 +711,7 @@ onMounted(() => {
   border-radius: 10px;
   padding: 12px 14px;
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55),
-              0 0 0 1px rgba(0, 224, 255, 0.1) inset;
+    0 0 0 1px rgba(0, 224, 255, 0.1) inset;
   z-index: 50;
   display: flex;
   flex-direction: column;
@@ -880,6 +844,7 @@ onMounted(() => {
   .video-controls {
     grid-template-columns: 1fr;
   }
+
   .controls-side {
     justify-content: flex-start;
   }
@@ -890,9 +855,11 @@ onMounted(() => {
     flex: 1 1 100%;
     min-width: 0;
   }
+
   .jump-group {
     width: 100%;
   }
+
   .seek-popover {
     right: auto;
     left: 0;

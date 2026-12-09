@@ -75,7 +75,6 @@ onBeforeUnmount(() => {
       aria-labelledby="emby-login-title"
     >
       <h2 id="emby-login-title">{{ props.title || t('interface.emby_login.provider_login', { provider: providerName }) }}</h2>
-      <p v-if="props.description">{{ props.description }}</p>
 
       <form @submit.prevent="submit">
         <input

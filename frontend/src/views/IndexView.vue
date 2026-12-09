@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
-import LanguageSelector from '@/components/LanguageSelector.vue'
 import { computed, ref, onMounted, onUnmounted, defineAsyncComponent } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError, api } from '@/api/client'
@@ -8,9 +7,6 @@ import { withPrefix } from '@/utils/appPrefix'
 import { useAuthStore } from '@/stores/auth'
 import { getClientId } from '@/stores/party'
 import { getHiddenParties } from '@/utils/hiddenParties'
-import { version } from '../../package.json'
-
-const releaseLine = version.split('.').slice(0, 2).join('.')
 
 // Modal is only opened in the REQUIRE_LOGIN=true create flow,
 // so defer loading until the user actually clicks Create.
@@ -154,26 +150,25 @@ const canJoin = computed(() => partyCode.value.trim().replace(/[^a-zA-Z0-9]/g, '
 </script>
 
 <template>
-  <div class="index-page page-shell">
-    <div class="hero">
-      <div class="hero-badge badge badge-primary">Watch Party {{ releaseLine }}</div>
-      <h1>Emby Watch Party</h1>
-      <p class="hero-tagline">{{ t('interface.index.watch_together_wherever_you_are') }}</p>
+  <div class="page-shell flex flex-col items-center justify-center min-h-screen min-h-dvh gap-8">
+    <div class="text-center max-w-[760px]">
+      <h1 class="text-[clamp(2rem,5vw,3.4rem)] tracking-[-0.04em] bg-[linear-gradient(135deg,var(--text-primary)_0%,var(--accent-primary)_100%)] bg-clip-text text-transparent">Emby Watch Party</h1>
+      <p class="text-[clamp(1rem,2vw,1.15rem)] text-text-secondary mt-2">{{ t('interface.index.watch_together_wherever_you_are') }}</p>
     </div>
 
-    <main class="action-cards">
-      <section class="action-card card action-card-create">
+    <main class="grid grid-cols-2 max-[760px]:grid-cols-1 gap-6 max-w-[860px] w-full">
+      <section class="action-card card text-left p-[clamp(1.25rem,2.5vw,2rem)] flex flex-col items-start gap-2 min-w-0">
         <div class="card-top">
-          <div class="card-icon" aria-hidden="true">
+          <div class="w-12 h-12 flex items-center justify-center text-2xl font-bold text-accent bg-[var(--accent-primary-dim)] rounded-[var(--radius-md)] mb-1" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
           </div>
           <div>
-            <h2>{{ t('interface.index.create_party') }}</h2>
-            <p>{{ t('interface.index.start_a_new_watch_party_and_invite_friends_to_join') }}</p>
+            <h2 class="text-xl">{{ t('interface.index.create_party') }}</h2>
+            <p class="text-[0.95rem] text-text-secondary mb-2 max-w-[28rem]">{{ t('interface.index.start_a_new_watch_party_and_invite_friends_to_join') }}</p>
           </div>
         </div>
         <button
-          class="btn btn-primary card-action"
+          class="btn btn-primary mt-auto"
           type="button"
           :disabled="creating"
           @click="createParty"
@@ -182,21 +177,22 @@ const canJoin = computed(() => partyCode.value.trim().replace(/[^a-zA-Z0-9]/g, '
         </button>
       </section>
 
-      <section class="action-card card">
+      <section class="action-card card text-left p-[clamp(1.25rem,2.5vw,2rem)] flex flex-col items-start gap-2 min-w-0">
         <div class="card-top">
-          <div class="card-icon card-icon-secondary" aria-hidden="true">
+          <div class="w-12 h-12 flex items-center justify-center text-2xl font-bold text-accent bg-[var(--accent-primary-dim)] rounded-[var(--radius-md)] mb-1" aria-hidden="true">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
           </div>
           <div>
-            <h2>{{ t('interface.index.join_party') }}</h2>
-            <p>{{ t('interface.index.enter_a_party_code_to_join_an_existing_watch_party') }}</p>
+            <h2 class="text-xl">{{ t('interface.index.join_party') }}</h2>
+            <p class="text-[0.95rem] text-text-secondary mb-2 max-w-[28rem]">{{ t('interface.index.enter_a_party_code_to_join_an_existing_watch_party') }}</p>
           </div>
         </div>
-        <form class="join-form" @submit.prevent="joinParty">
+        <form class="grid grid-cols-[minmax(0,1fr)_auto] max-[760px]:grid-cols-1 gap-2 w-full mt-auto" @submit.prevent="joinParty">
           <label class="sr-only" for="party-code-input">{{ t('interface.index.party_code') }}</label>
           <input
             id="party-code-input"
             v-model="partyCode"
+            class="text-center uppercase tracking-[0.15em] font-semibold min-w-0 placeholder:normal-case placeholder:tracking-normal placeholder:font-normal"
             :placeholder="t('interface.index.party_code')"
             type="text"
             maxlength="6"
@@ -205,55 +201,51 @@ const canJoin = computed(() => partyCode.value.trim().replace(/[^a-zA-Z0-9]/g, '
             spellcheck="false"
             :aria-label="t('interface.index.party_code')"
           />
-          <button class="btn btn-secondary" type="submit" :disabled="!canJoin">{{ t('interface.index.join') }}</button>
+          <button class="btn btn-secondary max-[760px]:w-full" type="submit" :disabled="!canJoin">{{ t('interface.index.join') }}</button>
         </form>
       </section>
     </main>
 
-    <div class="index-toolbar">
-      <LanguageSelector />
-    </div>
-
     <div
       v-if="partyListStatus"
-      class="status-msg"
+      class="text-text-secondary text-[0.9rem] text-center"
       data-testid="party-list-status"
       role="status"
     >
       {{ partyListStatus }}
     </div>
 
-    <section v-if="!auth.requireLogin && parties.length" class="active-parties">
-      <div class="section-head">
-        <h2 class="ap-heading">{{ t('interface.index.active_parties') }}</h2>
+    <section v-if="!auth.requireLogin && parties.length" class="w-full max-w-[860px]">
+      <div class="flex items-center justify-center gap-2 mb-4">
+        <h2 class="text-[1.05rem] text-text-secondary m-0">{{ t('interface.index.active_parties') }}</h2>
         <span class="badge">{{ parties.length }}</span>
       </div>
-      <ul class="ap-list">
+      <ul class="list-none p-0 m-0 flex flex-col gap-2">
         <li
           v-for="p in parties"
           :key="p.code"
-          class="ap-item card card-interactive"
+          class="card card-interactive grid grid-cols-[minmax(0,1fr)_auto] max-[760px]:grid-cols-1 items-center max-[760px]:items-start gap-4 px-6 py-4 cursor-pointer min-w-0"
           role="button"
           tabindex="0"
           @click="joinListedParty(p.code)"
           @keydown.enter.prevent="joinListedParty(p.code)"
           @keydown.space.prevent="joinListedParty(p.code)"
         >
-          <div class="ap-now">
-            <span class="ap-label">{{ p.playing ? t('interface.index.now_watching') : t('interface.index.in_lobby') }}</span>
-            <span class="ap-title" :title="p.playing ? (p.title || '') : t('interface.index.no_video_selected_yet')">{{ p.playing ? p.title : t('interface.index.no_video_selected_yet') }}</span>
+          <div class="flex flex-col min-w-0 gap-[0.15rem]">
+            <span class="text-[0.7rem] uppercase tracking-[0.08em] text-accent-secondary">{{ p.playing ? t('interface.index.now_watching') : t('interface.index.in_lobby') }}</span>
+            <span class="text-[0.95rem] font-semibold text-text-primary whitespace-nowrap overflow-hidden text-ellipsis" :title="p.playing ? (p.title || '') : t('interface.index.no_video_selected_yet')">{{ p.playing ? p.title : t('interface.index.no_video_selected_yet') }}</span>
           </div>
-          <div class="ap-meta">
-            <span class="ap-count">{{ t('interface.index.people', { count: p.user_count }) }}</span>
-            <span v-if="p.locked" class="ap-badge">{{ t('interface.index.locked') }}</span>
-            <span class="ap-code">{{ p.code }}</span>
+          <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end max-[760px]:justify-start">
+            <span class="text-[0.85rem] text-text-secondary">{{ t('interface.index.people', { count: p.user_count }) }}</span>
+            <span v-if="p.locked" class="text-[0.7rem] uppercase tracking-[0.05em] text-text-muted border border-[var(--border-subtle)] rounded-[var(--radius-sm)] px-[0.4rem] py-[0.1rem]">{{ t('interface.index.locked') }}</span>
+            <span class="font-mono text-[0.85rem] tracking-[0.1em] text-accent">{{ p.code }}</span>
           </div>
         </li>
       </ul>
-      <p class="ap-hint">{{ t('interface.index.joining_a_party_that_is_mid_playback_asks_the_current_watchers_to_let_you_in') }}</p>
+      <p class="mt-2 text-[0.8rem] text-text-muted text-center">{{ t('interface.index.joining_a_party_that_is_mid_playback_asks_the_current_watchers_to_let_you_in') }}</p>
     </section>
 
-    <div v-if="displayedStatus" class="status-msg" role="status" aria-live="polite">{{ displayedStatus }}</div>
+    <div v-if="displayedStatus" class="status-msg text-text-secondary text-[0.9rem] text-center" role="status" aria-live="polite">{{ displayedStatus }}</div>
 
     <EmbyLoginModal
       v-if="showCreateModal"
@@ -267,265 +259,10 @@ const canJoin = computed(() => partyCode.value.trim().replace(/[^a-zA-Z0-9]/g, '
       @cancel="showCreateModal = false"
     />
 
-    <footer class="index-footer">
+    <footer class="mt-4 text-[0.85rem] text-text-muted flex gap-2 items-center flex-wrap justify-center">
       <router-link to="/version">{{ t('interface.index.version_info') }}</router-link>
-      <span class="dot">&middot;</span>
+      <span class="opacity-40">&middot;</span>
       <a href="https://ko-fi.com/jedziah" target="_blank" rel="noopener">{{ t('interface.index.support_on_ko_fi') }}</a>
     </footer>
   </div>
 </template>
-
-<style scoped>
-.index-page {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  min-height: 100dvh;
-  gap: var(--space-xl);
-}
-
-.index-toolbar {
-  width: min(100%, 860px);
-  display: flex;
-  justify-content: center;
-}
-
-.hero {
-  text-align: center;
-  max-width: 760px;
-}
-
-.hero-badge {
-  margin-bottom: var(--space-md);
-}
-
-.hero h1 {
-  font-size: clamp(2rem, 5vw, 3.4rem);
-  letter-spacing: -0.04em;
-  background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent-primary) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.hero-tagline {
-  font-size: clamp(1rem, 2vw, 1.15rem);
-  color: var(--text-secondary);
-  margin-top: var(--space-sm);
-}
-
-.action-cards {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-lg);
-  max-width: 860px;
-  width: 100%;
-}
-
-.action-card {
-  text-align: left;
-  padding: clamp(1.25rem, 2.5vw, 2rem);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  min-width: 0;
-}
-
-.card-icon {
-  width: 48px;
-  height: 48px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: var(--accent-primary);
-  background: var(--accent-primary-dim);
-  border-radius: var(--radius-md);
-  margin-bottom: var(--space-xs);
-}
-
-.action-card h2 {
-  font-size: 1.25rem;
-}
-
-.action-card p {
-  font-size: 0.95rem;
-  color: var(--text-secondary);
-  margin-bottom: var(--space-sm);
-  max-width: 28rem;
-}
-
-.card-action {
-  margin-top: auto;
-}
-
-.join-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-sm);
-  width: 100%;
-  margin-top: auto;
-}
-
-.join-form input {
-  text-align: center;
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
-  font-weight: 600;
-  min-width: 0;
-}
-
-.join-form input::placeholder {
-  text-transform: none;
-  letter-spacing: 0;
-  font-weight: 400;
-  font-size: 0.9em;
-}
-
-.status-msg {
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  text-align: center;
-}
-
-/* ─── Active parties ─── */
-.active-parties {
-  width: min(100%, 860px);
-}
-
-.section-head {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-sm);
-  margin-bottom: var(--space-md);
-}
-
-.ap-heading {
-  font-size: 1.05rem;
-  color: var(--text-secondary);
-  margin: 0;
-}
-
-.ap-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.ap-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-md);
-  padding: var(--space-md) var(--space-lg);
-  cursor: pointer;
-  min-width: 0;
-}
-
-.ap-now {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  gap: 0.15rem;
-}
-
-.ap-label {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--accent-secondary);
-}
-
-.ap-title {
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ap-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.ap-count {
-  font-size: 0.85rem;
-  color: var(--text-secondary);
-}
-
-.ap-badge {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--text-muted);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  padding: 0.1rem 0.4rem;
-}
-
-.ap-code {
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
-  letter-spacing: 0.1em;
-  color: var(--accent-primary);
-}
-
-.ap-hint {
-  margin-top: var(--space-sm);
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  text-align: center;
-}
-
-.index-footer {
-  margin-top: var(--space-md);
-  font-size: 0.85rem;
-  color: var(--text-muted);
-  display: flex;
-  gap: var(--space-sm);
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.dot { opacity: 0.4; }
-
-@media (max-width: 760px) {
-  .action-cards {
-    grid-template-columns: 1fr;
-  }
-  .join-form {
-    grid-template-columns: 1fr;
-  }
-  .join-form .btn {
-    width: 100%;
-  }
-  .ap-item {
-    grid-template-columns: 1fr;
-    align-items: flex-start;
-  }
-  .ap-meta {
-    justify-content: flex-start;
-  }
-}
-
-@media (max-width: 420px) {
-  .action-card {
-    padding: var(--space-lg);
-  }
-}
-</style>
