@@ -1471,9 +1471,9 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
       <div class="video-and-chat">
         <!-- Video area -->
-        <main class="flex-1 min-w-0 flex flex-col overflow-hidden min-h-[0] bg-[var(--bg-deep)]">
+        <main class="video-area flex-1 min-w-0 flex flex-col overflow-hidden min-h-[0] bg-[var(--bg-deep)]">
           <section v-if="pendingSelection" ref="selectionScreen" tabindex="-1"
-            class="relative flex-1 min-h-0 flex items-center overflow-hidden bg-[var(--bg-deep)] bg-center bg-cover bg-no-repeat isolate"
+            class="relative flex-1 min-h-0 flex items-center overflow-y-auto md:overflow-hidden bg-[var(--bg-deep)] bg-center bg-cover bg-no-repeat isolate"
             :class="{ 'video-selection-failed': pendingSelection.status === 'failed' }"
             :style="{ '--selection-backdrop': selectionBackdrop ? `url(${selectionBackdrop})` : 'none', backgroundImage: 'var(--selection-backdrop)' }"
             :aria-live="pendingSelection.status === 'failed' ? 'assertive' : 'polite'">
@@ -1550,7 +1550,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
             </div>
           </section>
           <div v-else-if="!party.currentVideo"
-            class="flex-1 flex flex-col items-center justify-center gap-[var(--space-md)] p-[var(--space-2xl)_var(--space-md)] text-center">
+            class="flex-1 flex flex-col items-center justify-center gap-[var(--space-sm)] md:gap-[var(--space-md)] px-[var(--space-md)] py-4 md:py-[var(--space-2xl)] text-center overflow-y-auto">
             <template v-if="auth.partyUnlocked">
               <h2 class="text-text-secondary font-normal">{{ t('party.no_video_selected') }}</h2>
               <p v-if="auth.isHost" class="text-text-muted">{{ t('party.browse_the_library_and_select_a_video_to_start')
@@ -1639,7 +1639,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
           class="party-chat-panel w-auto min-w-0 min-h-0 overflow-hidden flex flex-col bg-(--bg-secondary) border-l border-(--border-subtle)"
           :class="{ hidden: showLibrary }" :style="chatAppearanceStyle">
           <div
-            class="chat-header p-[var(--space-sm)_var(--space-md)] border-b border-[var(--border-subtle)] flex justify-between items-center bg-[var(--bg-secondary)]">
+            class="chat-header shrink-0 p-[var(--space-sm)_var(--space-md)] border-b border-[var(--border-subtle)] flex justify-between items-center bg-[var(--bg-secondary)]">
             <h3 class="m-0 text-[0.95rem] font-medium">{{ t('party.chat') }}</h3>
             <div class="flex items-center gap-[var(--space-sm)]">
               <button type="button"
@@ -1665,7 +1665,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
             </div>
           </div>
           <div v-if="showParticipants"
-            class="border-b border-[var(--border-subtle)] p-[var(--space-xs)_var(--space-md)] bg-[var(--bg-surface)]">
+            class="shrink-0 max-h-[40%] overflow-y-auto border-b border-[var(--border-subtle)] p-[var(--space-xs)_var(--space-md)] bg-[var(--bg-surface)]">
             <div class="flex">
               <button
                 class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[var(--bg-surface-hover)] border-[var(--border-hover)] btn-ghost btn-small"
@@ -1721,7 +1721,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
             </div>
           </div>
           <div
-            class="chat-composer-wrap border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-[var(--space-sm)]">
+            class="chat-composer-wrap shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-[var(--space-sm)]">
             <div
               class="chat-composer flex items-center gap-2 bg-[var(--bg-surface)] p-1.5 rounded-[12px] border border-[var(--border-subtle)] transition">
               <input v-model="chatInput" @keypress.enter="sendChat" :placeholder="t('party.type_a_message')"
@@ -2066,20 +2066,12 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
 .party-content {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, var(--chat-panel-width, 360px));
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   overflow: hidden;
   position: relative;
-}
-
-.party-content.chat-hidden {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.library-open .party-content {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, var(--chat-panel-width, 360px));
 }
 
 /* ─── Library Panel ─── */
@@ -2107,6 +2099,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 }
 
 /* Browsing takes the player's place without unmounting its active stream. */
+.library-open .video-and-chat,
 .library-open .video-area {
   display: none;
 }
@@ -2816,50 +2809,55 @@ async function submitBecomeHost(payload: { username: string; password: string })
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.party-content {
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: minmax(0, auto);
-  overflow-y: auto;
-}
-
-.party-content>main,
-.video-wrapper {
-  min-height: 480px;
-}
-
-.video-wrapper {
-  flex: 0 0 auto;
-}
-
-#party-chat-panel {
-  border-left: 0;
-  border-top: 1px solid var(--border-subtle);
-  min-height: 280px;
-}
-
 .chat-close-btn {
   display: inline-flex;
 }
 
-@media (min-width: 761px) and (max-width: 1280px) {
-  .video-wrapper {
-    overflow-y: auto;
-  }
-
-  .video-wrapper :deep(.video-player) {
-    flex: 0 0 100%;
-    min-height: 100%;
-  }
-}
-
 .video-and-chat {
   display: flex;
-  flex: row;
+  flex-direction: row;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.video-area :deep(.video-player) {
+  flex: 1 1 0%;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+}
+
+#party-chat-panel {
+  flex: 0 0 auto;
+  width: clamp(280px, var(--chat-panel-width, 360px), 42vw);
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--border-subtle);
+  border-top: 0;
 }
 
 @media (max-width: 760px) {
   .video-and-chat {
-    flex: col;
+    flex-direction: column;
+  }
+
+  .video-area {
+    flex: 0 0 auto;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    min-height: min(200px, 45dvh);
+    max-height: 45dvh;
+  }
+
+  .chat-hidden .video-area {
+    flex: 1 1 0%;
+    aspect-ratio: auto;
+    min-height: 0;
+    max-height: none;
   }
 
   .library-open .party-header {
@@ -2907,16 +2905,6 @@ async function submitBecomeHost(payload: { username: string; password: string })
     font-size: 12px;
   }
 
-  .party-content {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) minmax(220px, 40dvh);
-    overflow: hidden;
-  }
-
-  .party-content.chat-hidden {
-    grid-template-rows: minmax(0, 1fr);
-  }
-
   .library-panel {
     width: 100%;
     min-width: 0;
@@ -2926,8 +2914,17 @@ async function submitBecomeHost(payload: { username: string; password: string })
   }
 
   #party-chat-panel {
+    flex: 1 1 0%;
     width: 100%;
     max-width: none;
+    height: auto;
+    min-height: 0;
+    border-left: 0;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .chat-composer-wrap {
+    padding-bottom: max(var(--space-sm), var(--safe-bottom));
   }
 }
 
