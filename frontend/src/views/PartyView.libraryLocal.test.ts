@@ -49,11 +49,12 @@ vi.mock('@/components/JoinWaitingRoom.vue', () => ({
 
 let pinia: ReturnType<typeof createPinia>
 
-async function joinedViewer() {
+async function joinedViewer(isHost = true) {
   const party = usePartyStore()
   vi.spyOn(party, 'join').mockResolvedValue(undefined as never)
   const auth = useAuthStore()
   vi.spyOn(auth, 'refresh').mockResolvedValue(undefined)
+  auth.isHost = isHost
   auth.partyUnlocked = true
 
   const wrapper = mount(PartyView, {
@@ -102,13 +103,13 @@ describe('the library panel is local to each viewer', () => {
 
     await libraryButton(wrapper).trigger('click')
     await flushPromises()
-    expect(wrapper.find('.mobile-library-header').exists()).toBe(true)
+    expect(wrapper.find('library-browser-stub').exists()).toBe(true)
 
     const hide = wrapper.findAll('button')
       .find((candidate) => candidate.text() === 'Hide Library')
     await hide!.trigger('click')
     await nextTick()
-    expect(wrapper.find('.mobile-library-header').exists()).toBe(false)
+    expect(wrapper.find('library-browser-stub').exists()).toBe(false)
 
     expect(socket.emit.mock.calls.map(([event]) => event)).not.toContain('toggle_library')
     wrapper.unmount()
@@ -118,6 +119,18 @@ describe('the library panel is local to each viewer', () => {
     const { wrapper } = await joinedViewer()
 
     expect(socket.on.mock.calls.map(([event]) => event)).not.toContain('toggle_library')
+    wrapper.unmount()
+  })
+
+  it('offers guests no way to open the library', async () => {
+    const { wrapper } = await joinedViewer(false)
+
+    const labels = wrapper.findAll('button').map((button) => button.text())
+    expect(labels).not.toContain('Browse Library')
+    expect(labels).not.toContain('Hide Library')
+    expect(wrapper.text()).toContain('Waiting for the host to choose a video.')
+
+    expect(socket.emit.mock.calls.map(([event]) => event)).not.toContain('toggle_library')
     wrapper.unmount()
   })
 })

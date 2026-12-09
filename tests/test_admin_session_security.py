@@ -353,9 +353,9 @@ def test_departed_host_can_rejoin_their_own_party(tmp_path: Path) -> None:
 
     That is unrecoverable rather than merely annoying. `/api/v2/auth/login`
     requires a bound party, which only a successful join provides, and
-    `video_ended` / `stop_video` are both gated to the selector, who is
-    the locked-out host. Nobody left in the party can end the video, so
-    the party stays bricked until it dissolves.
+    `video_ended` is gated to the selector while `stop_video` is gated to the
+    host -- in both cases the locked-out host. Nobody left in the party can end
+    the video, so the party stays bricked until it dissolves.
     """
 
     async def exercise() -> None:

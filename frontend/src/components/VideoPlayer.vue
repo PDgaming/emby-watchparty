@@ -31,7 +31,7 @@ const emit = defineEmits<{
 
 const videoEl = ref<HTMLVideoElement | null>(null)
 const rootEl = ref<HTMLElement | null>(null)
-const speedRootEl = ref<HTMLElement | null>(null)
+const settingsRootEl = ref<HTMLElement | null>(null)
 const volumeGroupEl = ref<HTMLElement | null>(null)
 const isBuffering = ref(false)
 const isSyncing = ref(false)
@@ -48,7 +48,7 @@ const isMuted = ref(false)
 const isFullscreen = ref(false)
 const controlsVisible = ref(true)
 const isScrubbing = ref(false)
-const speedMenuOpen = ref(false)
+const settingsOpen = ref(false)
 const playbackRate = ref(1)
 const volumePopoverOpen = ref(false)
 const volumeDragging = ref(false)
@@ -121,10 +121,10 @@ function clearHideTimer() {
 
 function scheduleHide() {
   clearHideTimer()
-  if (!isPlaying.value || isScrubbing.value || speedMenuOpen.value || volumePopoverOpen.value) return
+  if (!isPlaying.value || isScrubbing.value || settingsOpen.value || volumePopoverOpen.value) return
   hideTimer = setTimeout(() => {
     hideTimer = null
-    if (isPlaying.value && !isScrubbing.value && !speedMenuOpen.value && !volumePopoverOpen.value) {
+    if (isPlaying.value && !isScrubbing.value && !settingsOpen.value && !volumePopoverOpen.value) {
       controlsVisible.value = false
     }
   }, CONTROLS_HIDE_DELAY)
@@ -230,22 +230,26 @@ function onFullscreenChange() {
   showControls()
 }
 
-function toggleSpeedMenu() {
-  speedMenuOpen.value = !speedMenuOpen.value
+function toggleSettings() {
+  settingsOpen.value = !settingsOpen.value
   showControls()
+}
+
+function closeSettings() {
+  settingsOpen.value = false
+  scheduleHide()
 }
 
 function setPlaybackRate(rate: number) {
   const video = videoEl.value
   if (video) video.playbackRate = rate
   playbackRate.value = rate
-  speedMenuOpen.value = false
   showControls()
 }
 
 function onDocumentPointerDown(event: PointerEvent) {
-  if (speedMenuOpen.value && speedRootEl.value && !speedRootEl.value.contains(event.target as Node)) {
-    speedMenuOpen.value = false
+  if (settingsOpen.value && settingsRootEl.value && !settingsRootEl.value.contains(event.target as Node)) {
+    settingsOpen.value = false
   }
 }
 
@@ -364,8 +368,8 @@ watch(isPlaying, (playing) => {
   }
 })
 
-watch([isScrubbing, speedMenuOpen], () => {
-  if (isScrubbing.value || speedMenuOpen.value) clearHideTimer()
+watch([isScrubbing, settingsOpen], () => {
+  if (isScrubbing.value || settingsOpen.value) clearHideTimer()
   else scheduleHide()
 })
 
@@ -713,19 +717,28 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
               @pointerup="onVolumePointerUp" @pointercancel="onVolumePointerUp" />
           </div>
         </div>
-        <div ref="speedRootEl" class="speed-root">
-          <button type="button" class="rate-btn h-full p-0.5" :title="t('player_playback_speed')"
-            :aria-label="t('player_playback_speed')" :aria-expanded="speedMenuOpen" @click="toggleSpeedMenu">
-            {{ playbackRate }}×
+
+        <div ref="settingsRootEl" class="settings-root">
+          <button type="button" class="icon-btn p-0.5" :title="t('player_settings')" :aria-label="t('player_settings')"
+            :aria-expanded="settingsOpen" @click="toggleSettings">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M19.14 12.94a7.43 7.43 0 0 0 .05-.94 7.43 7.43 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.36 7.36 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.49.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.48a.5.5 0 0 0 .12.64l2.03 1.58a7.43 7.43 0 0 0-.05.94c0 .32.02.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.4 1.05.72 1.63.94l.36 2.54c.04.24.25.42.49.42h3.8c.24 0 .45-.18.49-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58ZM12 15.5A3.5 3.5 0 1 1 12 8a3.5 3.5 0 0 1 0 7.5Z" />
+            </svg>
           </button>
           <Transition name="speed-menu">
-            <div v-if="speedMenuOpen" class="speed-menu" role="menu" :aria-label="t('player_playback_speed')">
-              <button v-for="rate in PLAYBACK_RATES" :key="rate" type="button" role="menuitemradio"
-                :aria-checked="playbackRate === rate" class="speed-option" :class="{ active: playbackRate === rate }"
-                @click="setPlaybackRate(rate)">
-                <span>{{ rate }}×</span>
-                <span v-if="playbackRate === rate" aria-hidden="true">✓</span>
-              </button>
+            <div v-if="settingsOpen" class="settings-panel" role="dialog" :aria-label="t('player_settings')">
+              <div class="settings-section">
+                <div class="settings-section-title">{{ t('player_playback_speed') }}</div>
+                <div class="speed-options" role="radiogroup" :aria-label="t('player_playback_speed')">
+                  <button v-for="rate in PLAYBACK_RATES" :key="rate" type="button" role="radio"
+                    :aria-checked="playbackRate === rate" class="speed-chip" :class="{ active: playbackRate === rate }"
+                    @click="setPlaybackRate(rate)">
+                    {{ rate }}×
+                  </button>
+                </div>
+              </div>
+              <slot name="settings" />
             </div>
           </Transition>
         </div>
@@ -1233,10 +1246,56 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   outline: none;
 }
 
-.rate-btn {
-  border: 1px solid transparent;
+.settings-root {
+  position: relative;
+}
+
+.settings-panel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 260px;
+  max-width: min(320px, calc(100vw - 2rem));
+  max-height: min(60vh, 420px);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
-  background: transparent;
+  background: linear-gradient(180deg, rgba(16, 20, 42, 0.98) 0%, rgba(11, 14, 28, 0.98) 100%);
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(34, 211, 238, 0.08);
+}
+
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings-section-title {
+  color: var(--text-muted);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.speed-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.speed-chip {
+  padding: 5px 9px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  background: var(--bg-surface);
   color: var(--text-secondary);
   font-family: var(--font-sans);
   font-size: 0.72rem;
@@ -1246,55 +1305,15 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
 
-.rate-btn:hover,
-.rate-btn[aria-expanded="true"] {
-  border-color: var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--text-primary);
-}
-
-.speed-menu {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 96px;
-  padding: 6px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: linear-gradient(180deg, rgba(16, 20, 42, 0.98) 0%, rgba(11, 14, 28, 0.98) 100%);
-  box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.55),
-    inset 0 0 0 1px rgba(34, 211, 238, 0.08);
-}
-
-.speed-option {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 6px 9px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: var(--font-sans);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-
-.speed-option:hover {
+.speed-chip:hover {
   background: var(--bg-surface-hover);
+  border-color: var(--border-hover);
   color: var(--text-primary);
 }
 
-.speed-option.active {
+.speed-chip.active {
   background: var(--accent-primary-dim);
+  border-color: rgba(34, 211, 238, 0.45);
   color: var(--accent-primary);
 }
 

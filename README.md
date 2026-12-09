@@ -592,7 +592,7 @@ Mounted under `${APP_PREFIX}/socket.io`. Events group into these categories:
 - **Host state and visibility** - `host_changed`, `host_left`, `host_reclaimed`, `set_party_hidden` and `party_visibility_changed`.
 - **Playback** - `select_video`, `retry_video_selection`, `cancel_video_selection`, `stop_video`, `change_streams` (per-user), `play`, `pause`, `seek`, `video_selection_started`, `video_selection_failed`, `video_selection_cancelled`, `video_selected`, `streams_changed`, `video_stopped`, `video_ended`.
 - **Sync coordination** - `stream_ready`, `ready_check_update`, `all_ready`, `force_pause_before_seek`, `heartbeat` + `drift_correction`, `report_progress`.
-- **Chat / UI** - `chat_message`, `toggle_library`, `update_avatar` + `members_update`, `sync_state`.
+- **Chat / UI** - `chat_message`, `update_avatar` + `members_update`, `sync_state`.
 - **Binge-watch / auto-advance** - `set_binge_watch_active`, `binge_watch_state_changed`, `auto_advance_pending`, `auto_advance_cancel(led)`, `auto_advance_fired`, `binge_finished`.
 - **Admin / errors** - `party_dissolved`, `rate_limited` and `error`.
 

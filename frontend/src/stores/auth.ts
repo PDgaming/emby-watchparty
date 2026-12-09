@@ -9,14 +9,15 @@ import type { ServerToClientPayloads } from '@/types/socket.generated'
  *
  * The 2.0 model has no global "logged-in user." Authentication is the
  * act of any party member promoting themselves to that party's host,
- * which unlocks the library for everyone in the room.
+ * which makes that member the one who can browse and pick videos for
+ * the room. Guests are watch-only.
  *
  * - `requireLogin` is the runtime admin toggle (REQUIRE_LOGIN). When
  *   true, even creating a party requires Emby credentials.
  * - `isHost` is true when the caller IS the host of their current party.
  * - `hostUsername` / `hostIsAdmin` describe the current host (anyone).
- * - `partyUnlocked` is true when a host is present and the library is
- *   browsable. When it flips false, the UI shows "Login to Become Host".
+ * - `partyUnlocked` is true when a host's Emby credentials are active.
+ *   When it flips false, the UI shows "Login to Become Host".
  */
 export const useAuthStore = defineStore('auth', () => {
   // Runtime config from backend

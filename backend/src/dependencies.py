@@ -182,9 +182,10 @@ def require_party_unlocked(
 ) -> PartySession:
     """Require require_party_session AND the party to be in UNLOCKED state.
 
-    Use this for browse / search / item-details / select / change-streams
-    where the host's Emby ACL must be currently active. Returns 423 Locked
-    when the party has no host or the host has left.
+    Use this for playback catalog routes (streams, intro) that a guest needs
+    to watch, where the host's Emby ACL must be currently active. Browsing
+    the library itself is host-only -- see require_party_host. Returns 423
+    Locked when the party has no host or the host has left.
     """
     if not party_manager.is_unlocked(party_session.party_id):
         raise HTTPException(status_code=423, detail="Party has no host")
@@ -329,8 +330,8 @@ PARTY_UNLOCKED_RESPONSES: dict = {
 }
 
 # Routes gated by `require_party_host` -- everything require_party_unlocked
-# needs, plus proof the caller holds the party's host grant. The write routes
-# that mutate the host's Emby account are on this gate.
+# needs, plus proof the caller holds the party's host grant. Library browsing
+# and the write routes that mutate the host's Emby account are on this gate.
 PARTY_HOST_RESPONSES: dict = {
     **PARTY_UNLOCKED_RESPONSES,
     403: {"model": HTTPErrorResponse, "description": "Host only"},

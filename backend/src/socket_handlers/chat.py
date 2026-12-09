@@ -1,4 +1,4 @@
-"""Chat handlers: chat_message, toggle_library"""
+"""Chat handlers: chat_message"""
 
 from datetime import UTC, datetime
 
@@ -76,22 +76,3 @@ def register(ctx):
                 },
                 room=party_id,
             )
-
-    @sio.on("toggle_library")
-    async def handle_toggle_library(sid, data):
-        party_id = data.get("party_id", "").strip().upper()
-        show = data.get("show", False)
-
-        # Only the host can toggle the library visibility globally --
-        # a non-host emitting this used to flip the panel for the whole
-        # room (griefing potential during a movie night).
-        party = party_manager.get(party_id)
-        if not party:
-            return
-        caller_client_id = party.sid_client_ids.get(sid)
-        if caller_client_id != party.host_client_id:
-            logger.debug(f"toggle_library REJECTED: sid={sid} is not host of {party_id}")
-            return
-
-        logger.info(f"Library toggled in party {party_id}: show={show}")
-        await sio.emit("toggle_library", {"show": show}, room=party_id)

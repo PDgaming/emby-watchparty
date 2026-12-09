@@ -103,6 +103,7 @@ const showBecomeHostModal = ref(false)
 const becomeHostBusy = ref(false)
 const becomeHostError = ref<string | null>(null)
 const showAvatarModal = ref(false)
+const showHeaderMenu = ref(false)
 
 // A superseded tab has to re-run the whole join to take the cookie
 // back, and a reload is the cleanest way to do that: it re-mounts the
@@ -188,6 +189,12 @@ watch(() => party.partyMissing, (missing) => {
 // confirms the auto-join, even when localStorage has a saved name.
 const awaitingAutoJoin = ref(!!savedUsernameAtMount)
 const showLibrary = ref(false)
+// The library is the host's tool. Guests join to watch, so never leave the
+// panel open on a viewer who lost or never had the host role (a host can
+// drop while someone else has the library open).
+watch(() => auth.isHost, (host) => {
+  if (!host) showLibrary.value = false
+})
 const {
   contentArea,
   width: chatWidth,
@@ -227,6 +234,7 @@ const selectionPoster = computed(() => pendingSelection.value && !posterFailed.v
     maxWidth: 480, maxHeight: 720, quality: 90,
   })
   : '')
+
 const selectionRuntime = computed(() => {
   const seconds = pendingSelection.value?.run_time_seconds
   if (!seconds) return ''
@@ -267,7 +275,7 @@ watch(() => party.pendingVideoSelection, (selection, previous) => {
         selectionIsSlow.value = true
       }, Math.max(0, 10_000 - elapsed))
     }
-  } else if (previous && !party.currentVideo) {
+  } else if (auth.isHost && previous && !party.currentVideo) {
     showLibrary.value = true
   }
 })
@@ -657,7 +665,7 @@ onMounted(async () => {
     // select_video arrives as one of these. Without taking the screen back
     // down here it stays up for good, with the library button disabled
     // behind it and Cancel refused because the server has no such selection.
-    if (party.abandonUnconfirmedSelection()) showLibrary.value = true
+    if (auth.isHost && party.abandonUnconfirmedSelection()) showLibrary.value = true
     addSystemMessage(t('party.error_message', { message: msg }))
   })
 
@@ -1032,6 +1040,7 @@ function onVideoTimeUpdate(time: number) {
 }
 
 function stopVideo() {
+  if (!auth.isHost) return
   if (!party.partyId) return
   socket.emit('stop_video', { party_id: party.partyId })
 }
@@ -1040,7 +1049,7 @@ function stopVideo() {
 // library open automatically so the next selection is one click away
 // instead of two ("Browse Library" -> pick item).
 watch(() => party.currentVideo, (newVal, oldVal) => {
-  if (oldVal && !newVal) {
+  if (auth.isHost && oldVal && !newVal) {
     showLibrary.value = true
   }
   // Close the library for EVERY client when a video becomes active, not
@@ -1099,41 +1108,6 @@ function toggleBingeWatch() {
   party.setBingeWatchActive(!party.bingeWatch.active)
 }
 
-function onJump(seconds: number) {
-  // Same flow as Skip Intro: compute the absolute media time we want,
-  // emit, let the server broadcast the seek back to everyone including
-  // us. Never set ve.currentTime locally first -- that double-flushes
-  // HLS and risks a restart-from-zero (see comment in onSkipIntro).
-  if (!party.partyId) return
-  const ve = videoPlayer.value?.videoEl
-  if (!ve) return
-  const runtime = party.currentVideo?.run_time_seconds
-  const target = Math.max(
-    0,
-    runtime ? Math.min(runtime, toMediaTime(ve.currentTime) + seconds) : toMediaTime(ve.currentTime) + seconds,
-  )
-  socket.emit('seek', {
-    party_id: party.partyId,
-    time: target,
-    was_playing: !ve.paused,
-  })
-}
-
-function onSeekTo(absoluteSeconds: number) {
-  // Absolute jump-to: VideoControls' Jump/Seek popover already
-  // clamped to the runtime range. Route through the same seek
-  // socket path as Skip Intro and the +/- jump buttons so the
-  // server-broadcast moves everyone's <video> together; never set
-  // ve.currentTime locally first (see onSkipIntro for why).
-  if (!party.partyId) return
-  const ve = videoPlayer.value?.videoEl
-  socket.emit('seek', {
-    party_id: party.partyId,
-    time: absoluteSeconds,
-    was_playing: ve ? !ve.paused : true,
-  })
-}
-
 function onSkipIntro(endTime: number) {
   // Match the 1.x flow: emit the seek and let the server-broadcast
   // drive the actual seek for everyone (including us). Doing a local
@@ -1151,6 +1125,10 @@ function onSkipIntro(endTime: number) {
 }
 
 function toggleLibrary() {
+  // Guests are watch-only: browsing the library is the host's job. The
+  // buttons are hidden for them, but keep the guard here too so no other
+  // path can open the panel on a viewer.
+  if (!auth.isHost) return
   // Whether the library panel is open is local to this viewer. It used to
   // broadcast to the room, which yanked the panel open or closed on every
   // other client whenever one person browsed.
@@ -1162,9 +1140,9 @@ function goToAllLibraries() {
 }
 
 function libraryButtonAction() {
-  if (auth.partyUnlocked) {
+  if (auth.isHost && auth.partyUnlocked) {
     toggleLibrary()
-  } else {
+  } else if (!auth.partyUnlocked) {
     becomeHostError.value = null
     showBecomeHostModal.value = true
   }
@@ -1178,7 +1156,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
     if (data.success) {
       showBecomeHostModal.value = false
       // Caller is now host. Pop the library open so they can pick.
-      showLibrary.value = true
+      showLibrary.value = auth.isHost
     } else {
       becomeHostError.value = data.message || t('party.login_failed')
     }
@@ -1277,7 +1255,8 @@ async function submitBecomeHost(payload: { username: string; password: string })
   </div>
 
   <!-- Party room -->
-  <div v-if="joined" class="flex flex-col h-screen h-dvh bg-bg-primary" :class="{ 'library-open': showLibrary }">
+  <div v-if="joined" class="party-container flex flex-col h-screen h-dvh bg-bg-primary"
+    :class="{ 'library-open': showLibrary }">
     <!-- Reconnecting banner: shown when the socket has dropped and
          socket.io-client is attempting to reconnect. Without this, a
          mid-party disconnect looks identical to a healthy connection
@@ -1338,8 +1317,8 @@ async function submitBecomeHost(payload: { username: string; password: string })
       </button>
     </div>
     <header
-      class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 p-1 bg-[var(--bg-glass)] backdrop-blur-md border-b border-[var(--border-subtle)] z-10 min-w-0">
-      <div class="flex items-center gap-3.5 min-w-0">
+      class="flex items-center gap-4 p-1 bg-(--bg-glass) justify-between backdrop-blur-md border-b border-[var(--border-subtle)] z-10 min-w-0">
+      <div class="flex items-center flex-start gap-3.5 min-w-0">
         <button v-if="versionInfo.version"
           class="inline-flex items-center gap-2.5 p-0 border-0 bg-transparent text-inherit cursor-pointer min-w-0"
           @click="showVersionModal = true" :title="`Watch Party ${versionInfo.codename || ''}`.trim()">
@@ -1382,395 +1361,401 @@ async function submitBecomeHost(payload: { username: string; password: string })
         </div>
       </div>
 
-      <div class="flex items-center justify-center gap-2.5 min-w-0">
-        <div class="inline-flex items-center gap-2 text-[12px] text-text-muted"
-          :title="t('party.watching', { count: party.userCount })">
-          <span>{{ t('party.watching_short', { count: party.userCount }) }}</span>
-          <div class="inline-flex items-center">
-            <img v-for="user in party.users.slice(0, 3)" :key="user" :src="avatarSrc(user)" :alt="user"
-              class="rounded-full border-2 border-bg-primary inline-flex items-center justify-center object-cover shrink-0 text-[10px] font-bold text-white"
-              :style="{ background: 'linear-gradient(135deg, #22d3ee, #a78bfa)' }" />
-            <span v-if="party.userCount > 3"
-              class="w-[26px] h-[26px] rounded-full border-2 border-bg-primary -ml-1.5 inline-flex items-center justify-center object-cover shrink-0 text-[10px] font-bold text-white"
-              :style="{ background: 'linear-gradient(135deg, #f472b6, #a78bfa)' }">+{{ party.userCount - 3 }}</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end gap-2 min-w-0">
-        <button @click="libraryButtonAction"
-          class="inline-flex items-center gap-1.5 p-1.5 text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition"
-          :class="{ 'bg-[var(--accent-primary-dim)] text-accent border-[rgba(34,211,238,0.25)]': !(selectionPreparing || (auth.isHost && !auth.partyUnlocked)), 'opacity-55 cursor-not-allowed': selectionPreparing || (auth.isHost && !auth.partyUnlocked) }"
-          :disabled="selectionPreparing || (auth.isHost && !auth.partyUnlocked)">
-          <template v-if="selectionPreparing">{{ t('party.preparing_video') }}</template>
-          <template v-else-if="auth.isHost && !auth.partyUnlocked">{{ t('party.restoring_host') }}</template>
-          <template v-else-if="auth.partyUnlocked">
-            {{ showLibrary ? t('party.hide_library') : t('party.browse_library') }}
-          </template>
-          <template v-else>{{ t('party.login_to_become_host') }}</template>
+      <div class="header-actions flex items-center justify-end gap-2 min-w-0"
+        @keydown.escape.window="showHeaderMenu = false">
+        <button type="button" class="header-menu-toggle" :aria-expanded="showHeaderMenu" aria-label="Menu"
+          @click="showHeaderMenu = !showHeaderMenu">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="4" y1="7" x2="20" y2="7" />
+            <line x1="4" y1="12" x2="20" y2="12" />
+            <line x1="4" y1="17" x2="20" y2="17" />
+          </svg>
         </button>
 
-        <button v-if="party.currentVideo && !pendingSelection" @click="stopVideo"
-          class="inline-flex items-center gap-1.5 p-1.5 text-[13px] font-medium text-text-primary bg-(--bg-surface) border border-(--border-subtle) rounded-[9px] cursor-pointer whitespace-nowrap transition">{{
-            t('party.stop_video') }}</button>
-
-        <button @click="showMobileChat = true"
-          class="inline-flex items-center gap-1.5 p-1.5 text-[13px] font-medium text-text-primary bg-(--bg-surface) border border-(--border-subtle) rounded-[9px] cursor-pointer whitespace-nowrap transition mobile-chat-toggle">{{
-            t('party.chat') }}</button>
-
-        <div class="inline-flex items-center gap-0.5 ml-1">
-          <button v-if="auth.isAdmin" ref="adminTriggerBtn" type="button"
-            class="w-[34px] h-[34px] inline-flex items-center justify-center p-0 bg-transparent border border-transparent rounded-lg text-text-muted cursor-pointer transition hover:bg(--bg-surface)"
-            :title="t('party.open_admin', { provider: auth.mediaServerName })" :aria-label="t('party.admin')"
-            @click="showAdminModal = true">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3" />
-              <path
-                d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
-            </svg>
+        <div v-if="showHeaderMenu" class="header-menu-backdrop" @click="showHeaderMenu = false" />
+        <div class="header-actions-main" :class="{ 'header-actions-main-open': showHeaderMenu }">
+          <div class="header-menu-watchers">
+            <span>{{ t('party.watching', { count: party.userCount }) }}</span>
+          </div>
+          <button @click="showMobileChat = !showMobileChat; showHeaderMenu = false"
+            class="inline-flex items-center gap-1.5 p-1.5 text-[13px] font-medium border rounded-[9px] cursor-pointer whitespace-nowrap transition"
+            :class="showMobileChat ? 'text-accent bg-[var(--accent-primary-dim)] border-[rgba(34,211,238,0.25)]' : 'text-text-primary bg-(--bg-surface) border-(--border-subtle)'">{{
+              t('party.chat') }}</button>
+          <button @click="libraryButtonAction(); showHeaderMenu = false"
+            class="inline-flex items-center gap-1.5 p-1.5 text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition"
+            :class="{ 'bg-[var(--accent-primary-dim)] text-accent border-[rgba(34,211,238,0.25)]': !(selectionPreparing || (auth.isHost && !auth.partyUnlocked)), 'opacity-55 cursor-not-allowed': selectionPreparing || (auth.isHost && !auth.partyUnlocked) }"
+            :disabled="selectionPreparing || (auth.isHost && !auth.partyUnlocked)">
+            <template v-if="selectionPreparing">{{ t('party.preparing_video') }}</template>
+            <template v-else-if="auth.isHost && !auth.partyUnlocked">{{ t('party.restoring_host') }}</template>
+            <template v-else-if="auth.partyUnlocked">
+              {{ showLibrary ? t('party.hide_library') : t('party.browse_library') }}
+            </template>
+            <template v-else>{{ t('party.login_to_become_host') }}</template>
           </button>
 
-          <button type="button"
-            class="w-[34px] h-[34px] inline-flex items-center justify-center p-0 bg-transparent border border-transparent rounded-lg text-text-muted cursor-pointer transition hover:bg-(--bg-surface)"
-            :class="{ 'text-accent': party.hidden }" :disabled="!auth.isHost" :aria-pressed="party.hidden" :title="!auth.isHost
-              ? (party.hidden
-                ? t('party.hidden_from_active_parties_only_the_host_can_change')
-                : t('party.listed_in_active_parties_only_the_host_can_change'))
-              : (party.hidden
-                ? t('party.hidden_from_active_parties_anyone_with_the_code_can')
-                : t('party.listed_in_active_parties_click_to_hide_it'))"
-            :aria-label="party.hidden ? t('party.party_is_hidden_from_active_parties') : t('party.party_is_listed_in_active_parties')"
-            @click="party.setHidden(!party.hidden)">
-            <svg v-if="party.hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path
-                d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24" />
-              <path d="M1 1l22 22" />
-            </svg>
-            <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M1 12s4-8 11-8 11 8-4 8-11 8-11-8-11-8z" />
-              <circle cx="12" cy="12" r="3" />
-            </svg>
-          </button>
+          <button v-if="auth.isHost && party.currentVideo && !pendingSelection"
+            @click="stopVideo(); showHeaderMenu = false"
+            class="inline-flex items-center gap-1.5 p-1.5 text-[13px] font-medium text-text-primary bg-(--bg-surface) border border-(--border-subtle) rounded-[9px] cursor-pointer whitespace-nowrap transition">{{
+              t('party.stop_video') }}</button>
 
-          <button @click="leaveParty"
-            class="inline-flex items-center gap-1.5 p-1.5 hover:bg-(--bg-surface) text-[13px] font-medium text-[#fb7185] bg-transparent border border-transparent rounded-[9px] cursor-pointer whitespace-nowrap transition"
-            :title="t('party.leave_party')">
-            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
-            </svg>
-            <span>{{ t('party.leave') }}</span>
-          </button>
+          <div class="inline-flex items-center gap-0.5 ml-1">
+            <button v-if="auth.isAdmin" ref="adminTriggerBtn" type="button"
+              class="w-[34px] h-[34px] inline-flex items-center justify-center p-0 bg-transparent border border-transparent rounded-lg text-text-muted cursor-pointer transition hover:bg(--bg-surface)"
+              :title="t('party.open_admin', { provider: auth.mediaServerName })" :aria-label="t('party.admin')"
+              @click="showAdminModal = true; showHeaderMenu = false">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33h0a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51h0a1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v0a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+              </svg>
+            </button>
+
+            <button type="button"
+              class="w-[34px] h-[34px] inline-flex items-center justify-center p-0 bg-transparent border border-transparent rounded-lg text-text-muted cursor-pointer transition hover:bg-(--bg-surface)"
+              :class="{ 'text-accent': party.hidden }" :disabled="!auth.isHost" :aria-pressed="party.hidden" :title="!auth.isHost
+                ? (party.hidden
+                  ? t('party.hidden_from_active_parties_only_the_host_can_change')
+                  : t('party.listed_in_active_parties_only_the_host_can_change'))
+                : (party.hidden
+                  ? t('party.hidden_from_active_parties_anyone_with_the_code_can')
+                  : t('party.listed_in_active_parties_click_to_hide_it'))"
+              :aria-label="party.hidden ? t('party.party_is_hidden_from_active_parties') : t('party.party_is_listed_in_active_parties')"
+              @click="party.setHidden(!party.hidden); showHeaderMenu = false">
+              <svg v-if="party.hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path
+                  d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24" />
+                <path d="M1 1l22 22" />
+              </svg>
+              <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+
+            <button @click="leaveParty(); showHeaderMenu = false"
+              class="inline-flex items-center gap-1.5 p-1.5 hover:bg-(--bg-surface) text-[13px] font-medium text-[#fb7185] bg-transparent border border-transparent rounded-[9px] cursor-pointer whitespace-nowrap transition"
+              :title="t('party.leave_party')">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9" />
+              </svg>
+              <span>{{ t('party.leave') }}</span>
+            </button>
+          </div>
         </div>
       </div>
     </header>
 
-    <header v-if="showLibrary" class="md:hidden flex">
-      <button type="button"
-        class="border-0 bg-transparent text-accent text-[0.85rem] font-semibold p-1 rounded-[var(--radius-sm)] cursor-pointer whitespace-nowrap"
-        @click="goToAllLibraries">
+    <header v-if="showLibrary" class="mobile-library-header md:hidden flex">
+      <button type="button" class="mobile-library-btn" @click="goToAllLibraries">
         {{ t('party.all_libraries') }}
       </button>
-      <span
-        class="min-w-0 flex-1 text-center text-[0.8rem] text-text-secondary whitespace-nowrap overflow-hidden text-ellipsis"
-        :title="libraryLocation || t('party.libraries')">
+      <span class="mobile-library-location" :title="libraryLocation || t('party.libraries')">
         {{ libraryLocation || t('party.libraries') }}
       </span>
-      <button type="button"
-        class="border-0 bg-transparent text-accent text-[0.85rem] font-semibold p-1 rounded-[var(--radius-sm)] cursor-pointer whitespace-nowrap"
-        @click="toggleLibrary">
+      <button type="button" class="mobile-library-btn" @click="toggleLibrary">
         {{ t('party.hide_library') }}
       </button>
     </header>
 
-    <div ref="contentArea" class="grid flex-1 min-h-[0] overflow-hidden relative"
-      :class="{ 'is-chat-resizing': resizingChat }"
-      :style="{ ...chatWidthStyle, gridTemplateColumns: showLibrary ? 'minmax(0, 1fr) minmax(300px, 360px)' : 'minmax(0, 1fr) minmax(300px, var(--chat-panel-width, 360px))' }">
+    <div ref="contentArea" class="party-content grid flex-1 min-h-[0] overflow-hidden relative"
+      :class="{ 'is-chat-resizing': resizingChat, 'chat-hidden': !showMobileChat }" :style="chatWidthStyle">
       <!-- Library panel -->
       <LibraryBrowser v-if="showLibrary" ref="libraryBrowser"
         class="min-w-0 min-h-0 bg-[linear-gradient(180deg,rgba(11,14,28,0.6)_0%,rgba(6,7,13,0.6)_100%)] backdrop-blur-[20px] border-r border-[var(--border-subtle)] overflow-y-auto p-[var(--space-md)] [overflow-anchor:auto]"
         @select-video="selectVideo" @navigation-change="libraryLocation = $event" />
 
-      <!-- Video area -->
-      <main class="flex-1 min-w-0 flex flex-col overflow-hidden min-h-[0] bg-[var(--bg-deep)]">
-        <section v-if="pendingSelection" ref="selectionScreen" tabindex="-1"
-          class="relative flex-1 min-h-0 flex items-center overflow-hidden bg-[var(--bg-deep)] bg-center bg-cover bg-no-repeat isolate"
-          :class="{ 'video-selection-failed': pendingSelection.status === 'failed' }"
-          :style="{ '--selection-backdrop': selectionBackdrop ? `url(${selectionBackdrop})` : 'none', backgroundImage: 'var(--selection-backdrop)' }"
-          :aria-live="pendingSelection.status === 'failed' ? 'assertive' : 'polite'">
-          <img v-if="selectionBackdrop" class="absolute w-px h-px opacity-0 pointer-events-none"
-            :src="selectionBackdrop" alt="" aria-hidden="true" @error="backdropFailed = true" />
-          <div class="absolute inset-0 -z-[1] backdrop-blur-[3px]"
-            :style="{ background: 'linear-gradient(90deg, rgba(6, 7, 13, .98) 0%, rgba(6, 7, 13, .82) 48%, rgba(6, 7, 13, .45) 100%), linear-gradient(0deg, rgba(6, 7, 13, .9), transparent 55%)' }" />
-          <div
-            class="w-full max-w-[940px] grid items-center gap-[clamp(24px,5vw,64px)] p-[clamp(28px,6vw,80px)] [grid-template-columns:minmax(150px,250px)_minmax(0,1fr)] min-w-0">
-            <img v-if="selectionPoster"
-              class="w-full aspect-[2/3] object-cover rounded-[14px] bg-white/[0.06] shadow-[0_24px_70px_rgba(0,0,0,.55)]"
-              :src="selectionPoster" :alt="t('party.poster', { title: pendingSelection.title })"
-              @error="posterFailed = true" />
-            <div v-else
-              class="w-full aspect-[2/3] object-cover rounded-[14px] bg-white/[0.06] shadow-[0_24px_70px_rgba(0,0,0,.55)]"
-              aria-hidden="true" />
-            <div class="video-selection-copy min-w-0">
-              <p v-if="pendingSelection.series_name"
-                class="m-0 text-accent text-[0.85rem] font-bold tracking-[0.12em] uppercase">
-                {{ pendingSelection.series_name }}
-              </p>
-              <h2 class="mt-1 mb-3 text-text-primary leading-[1.02] text-[clamp(2rem,5vw,4.5rem)] text-balance">{{
-                pendingSelection.title }}</h2>
-              <div class="flex flex-wrap gap-x-[18px] gap-y-2 text-text-secondary">
-                <span v-if="selectionEpisode">{{ selectionEpisode }}</span>
-                <span v-if="pendingSelection.production_year">{{ pendingSelection.production_year }}</span>
-                <span v-if="selectionRuntime">{{ selectionRuntime }}</span>
-              </div>
-              <template v-if="pendingSelection.status === 'preparing'">
-                <div class="flex items-center gap-3 mt-[30px] text-text-primary text-[1.05rem] font-semibold"
-                  role="status">
-                  <span
-                    class="w-[22px] h-[22px] border-[3px] border-white/25 border-t-accent rounded-full animate-[spin_.8s_linear_infinite]"
-                    aria-hidden="true" />
-                  <span>{{ t('party.preparing_video') }}</span>
-                </div>
-                <p v-if="selectionIsSlow" class="mt-3 mb-0 text-text-muted">
-                  {{ t('party.taking_longer_than_expected_media_server_is_still_working') }}
+      <div class="video-and-chat">
+        <!-- Video area -->
+        <main class="flex-1 min-w-0 flex flex-col overflow-hidden min-h-[0] bg-[var(--bg-deep)]">
+          <section v-if="pendingSelection" ref="selectionScreen" tabindex="-1"
+            class="relative flex-1 min-h-0 flex items-center overflow-hidden bg-[var(--bg-deep)] bg-center bg-cover bg-no-repeat isolate"
+            :class="{ 'video-selection-failed': pendingSelection.status === 'failed' }"
+            :style="{ '--selection-backdrop': selectionBackdrop ? `url(${selectionBackdrop})` : 'none', backgroundImage: 'var(--selection-backdrop)' }"
+            :aria-live="pendingSelection.status === 'failed' ? 'assertive' : 'polite'">
+            <img v-if="selectionBackdrop" class="absolute w-px h-px opacity-0 pointer-events-none"
+              :src="selectionBackdrop" alt="" aria-hidden="true" @error="backdropFailed = true" />
+            <div class="absolute inset-0 -z-[1] backdrop-blur-[3px]"
+              :style="{ background: 'linear-gradient(90deg, rgba(6, 7, 13, .98) 0%, rgba(6, 7, 13, .82) 48%, rgba(6, 7, 13, .45) 100%), linear-gradient(0deg, rgba(6, 7, 13, .9), transparent 55%)' }" />
+            <div
+              class="w-full max-w-[940px] grid items-center gap-[clamp(24px,5vw,64px)] p-[clamp(28px,6vw,80px)] [grid-template-columns:minmax(150px,250px)_minmax(0,1fr)] min-w-0">
+              <img v-if="selectionPoster"
+                class="w-full aspect-[2/3] object-cover rounded-[14px] bg-white/[0.06] shadow-[0_24px_70px_rgba(0,0,0,.55)]"
+                :src="selectionPoster" :alt="t('party.poster', { title: pendingSelection.title })"
+                @error="posterFailed = true" />
+              <div v-else
+                class="w-full aspect-[2/3] object-cover rounded-[14px] bg-white/[0.06] shadow-[0_24px_70px_rgba(0,0,0,.55)]"
+                aria-hidden="true" />
+              <div class="video-selection-copy min-w-0">
+                <p v-if="pendingSelection.series_name"
+                  class="m-0 text-accent text-[0.85rem] font-bold tracking-[0.12em] uppercase">
+                  {{ pendingSelection.series_name }}
                 </p>
-                <button v-if="isSelectionOwner" type="button"
-                  class="mt-5 p-0 text-text-secondary bg-transparent border-0 border-b border-current cursor-pointer hover:text-text-primary"
-                  data-action="cancel-preparing-selection" @click="party.cancelVideoSelection()">
-                  {{ t('party.cancel_and_return_to_library') }}
-                </button>
-              </template>
-              <template v-else>
-                <p class="mt-7 mb-0 text-[#ffb4b4] text-[1.05rem]" role="alert">
-                  {{ pendingSelection.error || t('party.could_not_start_this_video') }}
-                </p>
-                <div v-if="isSelectionOwner" class="flex flex-wrap gap-3 mt-[22px]">
-                  <button type="button"
-                    class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[#67e8f9]"
-                    data-action="retry-selection" @click="party.retryVideoSelection()">
-                    {{ t('party.retry') }}
-                  </button>
-                  <button type="button"
-                    class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[var(--bg-surface-hover)] border-[var(--border-hover)]"
-                    data-action="cancel-selection" @click="party.cancelVideoSelection()">
-                    {{ t('party.back_to_library') }}
-                  </button>
+                <h2 class="mt-1 mb-3 text-text-primary leading-[1.02] text-[clamp(2rem,5vw,4.5rem)] text-balance">{{
+                  pendingSelection.title }}</h2>
+                <div class="flex flex-wrap gap-x-[18px] gap-y-2 text-text-secondary">
+                  <span v-if="selectionEpisode">{{ selectionEpisode }}</span>
+                  <span v-if="pendingSelection.production_year">{{ pendingSelection.production_year }}</span>
+                  <span v-if="selectionRuntime">{{ selectionRuntime }}</span>
                 </div>
-                <div v-else class="flex flex-wrap gap-3 mt-[22px]">
-                  <p class="mt-3 mb-0 text-text-muted">
-                    {{ t('party.waiting_for_selection', { name: pendingSelection.selected_by_username }) }}
+                <template v-if="pendingSelection.status === 'preparing'">
+                  <div class="flex items-center gap-3 mt-[30px] text-text-primary text-[1.05rem] font-semibold"
+                    role="status">
+                    <span
+                      class="w-[22px] h-[22px] border-[3px] border-white/25 border-t-accent rounded-full animate-[spin_.8s_linear_infinite]"
+                      aria-hidden="true" />
+                    <span>{{ t('party.preparing_video') }}</span>
+                  </div>
+                  <p v-if="selectionIsSlow" class="mt-3 mb-0 text-text-muted">
+                    {{ t('party.taking_longer_than_expected_media_server_is_still_working') }}
                   </p>
-                  <button type="button"
-                    class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[var(--bg-surface-hover)] border-[var(--border-hover)]"
-                    data-action="dismiss-selection" @click="party.dismissVideoSelection()">
-                    {{ t('party.dismiss') }}
+                  <button v-if="isSelectionOwner" type="button"
+                    class="mt-5 p-0 text-text-secondary bg-transparent border-0 border-b border-current cursor-pointer hover:text-text-primary"
+                    data-action="cancel-preparing-selection" @click="party.cancelVideoSelection()">
+                    {{ t('party.cancel_and_return_to_library') }}
                   </button>
-                </div>
-              </template>
+                </template>
+                <template v-else>
+                  <p class="mt-7 mb-0 text-[#ffb4b4] text-[1.05rem]" role="alert">
+                    {{ pendingSelection.error || t('party.could_not_start_this_video') }}
+                  </p>
+                  <div v-if="isSelectionOwner" class="flex flex-wrap gap-3 mt-[22px]">
+                    <button type="button"
+                      class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[#67e8f9]"
+                      data-action="retry-selection" @click="party.retryVideoSelection()">
+                      {{ t('party.retry') }}
+                    </button>
+                    <button type="button"
+                      class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[var(--bg-surface-hover)] border-[var(--border-hover)]"
+                      data-action="cancel-selection" @click="party.cancelVideoSelection()">
+                      {{ t('party.back_to_library') }}
+                    </button>
+                  </div>
+                  <div v-else class="flex flex-wrap gap-3 mt-[22px]">
+                    <p class="mt-3 mb-0 text-text-muted">
+                      {{ t('party.waiting_for_selection', { name: pendingSelection.selected_by_username }) }}
+                    </p>
+                    <button type="button"
+                      class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[var(--bg-surface-hover)] border-[var(--border-hover)]"
+                      data-action="dismiss-selection" @click="party.dismissVideoSelection()">
+                      {{ t('party.dismiss') }}
+                    </button>
+                  </div>
+                </template>
+              </div>
             </div>
+          </section>
+          <div v-else-if="!party.currentVideo"
+            class="flex-1 flex flex-col items-center justify-center gap-[var(--space-md)] p-[var(--space-2xl)_var(--space-md)] text-center">
+            <template v-if="auth.partyUnlocked">
+              <h2 class="text-text-secondary font-normal">{{ t('party.no_video_selected') }}</h2>
+              <p v-if="auth.isHost" class="text-text-muted">{{ t('party.browse_the_library_and_select_a_video_to_start')
+                }}</p>
+              <p v-else class="text-text-muted">{{ t('party.waiting_for_host_to_choose_a_video') }}</p>
+              <button v-if="auth.isHost" @click="toggleLibrary"
+                class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[#67e8f9]">{{
+                  t('party.browse_library') }}</button>
+            </template>
+            <template v-else-if="auth.isHost">
+              <h2 class="text-text-secondary font-normal">{{ t('party.restoring_host_session') }}</h2>
+              <p class="text-text-muted">{{ t('party.your_host_session_is_being_restored_the_library_will') }}</p>
+            </template>
+            <template v-else>
+              <h2 class="text-text-secondary font-normal">{{ t('party.party_is_locked') }}</h2>
+              <p class="text-text-muted">{{ t(auth.mediaServerName === 'Emby' ? 'party.locked_login_emby' :
+                'party.locked_login', { provider: auth.mediaServerName }) }}</p>
+              <button @click="libraryButtonAction"
+                class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[#67e8f9]">{{
+                  t('party.login_to_become_host') }}</button>
+            </template>
           </div>
-        </section>
-        <div v-else-if="!party.currentVideo"
-          class="flex-1 flex flex-col items-center justify-center gap-[var(--space-md)] p-[var(--space-2xl)_var(--space-md)] text-center">
-          <template v-if="auth.partyUnlocked">
-            <h2 class="text-text-secondary font-normal">{{ t('party.no_video_selected') }}</h2>
-            <p class="text-text-muted">{{ t('party.browse_the_library_and_select_a_video_to_start') }}</p>
-            <button @click="toggleLibrary"
-              class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[#67e8f9]">{{
-                t('party.browse_library') }}</button>
-          </template>
-          <template v-else-if="auth.isHost">
-            <h2 class="text-text-secondary font-normal">{{ t('party.restoring_host_session') }}</h2>
-            <p class="text-text-muted">{{ t('party.your_host_session_is_being_restored_the_library_will') }}</p>
-          </template>
-          <template v-else>
-            <h2 class="text-text-secondary font-normal">{{ t('party.party_is_locked') }}</h2>
-            <p class="text-text-muted">{{ t(auth.mediaServerName === 'Emby' ? 'party.locked_login_emby' :
-              'party.locked_login', { provider: auth.mediaServerName }) }}</p>
-            <button @click="libraryButtonAction"
-              class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[#67e8f9]">{{
-                t('party.login_to_become_host') }}</button>
-          </template>
-        </div>
-        <div v-else class="relative flex-1 min-h-0 flex flex-col">
-          <div v-if="party.videoSelectionIssue && !party.videoSelectionIssue.affected"
-            class="flex items-center justify-between gap-4 px-4 py-2.5 text-[#ffe3b0] border-b border-[rgba(255,190,90,.35)] bg-[rgba(114,67,0,.92)]"
-            role="alert">
-            <span>{{ t('party.failed_users', {
-              names: party.videoSelectionIssue.failedUsers.join(', '), count:
-                party.videoSelectionIssue.failedUsers.length
-            }) }}</span>
-            <span class="flex gap-2 shrink-0">
-              <!-- Restarts the whole room, so say so. The server resumes it at
+          <div v-else class="relative flex-1 min-h-0 flex flex-col">
+            <div v-if="party.videoSelectionIssue && !party.videoSelectionIssue.affected"
+              class="flex items-center justify-between gap-4 px-4 py-2.5 text-[#ffe3b0] border-b border-[rgba(255,190,90,.35)] bg-[rgba(114,67,0,.92)]"
+              role="alert">
+              <span>{{ t('party.failed_users', {
+                names: party.videoSelectionIssue.failedUsers.join(', '), count:
+                  party.videoSelectionIssue.failedUsers.length
+              }) }}</span>
+              <span class="flex gap-2 shrink-0">
+                <!-- Restarts the whole room, so say so. The server resumes it at
                    the party's current position rather than the offset the
                    original pick used, but everyone still gets a fresh
                    transcode and a ready check. -->
-              <button v-if="party.currentVideo.selected_by === getClientId()" type="button"
-                class="text-inherit bg-transparent border border-current rounded-[7px] px-2.5 py-[5px] cursor-pointer"
-                data-action="retry-for-everyone" @click="party.retryVideoSelection()">
-                {{ t('party.restart_for_everyone') }}
-              </button>
-              <button type="button"
-                class="text-inherit bg-transparent border border-current rounded-[7px] px-2.5 py-[5px] cursor-pointer"
-                data-action="dismiss-selection-issue" @click="party.dismissVideoSelection()">
-                {{ t('party.dismiss') }}
-              </button>
-            </span>
-          </div>
-          <div v-if="party.readyCheckActive" class="absolute inset-0 z-10 flex items-center justify-center bg-black/70">
-            <div class="text-center text-white p-6">
-              <span
-                class="inline-block w-8 h-8 border-[3px] border-white/30 border-t-white rounded-full animate-[spin_0.8s_linear_infinite] mb-2" />
-              <p>{{ t('party.waiting_for_everyone_to_load') }}</p>
-              <ul class="list-none p-0 mt-2">
-                <li v-for="u in party.waitingUsers" :key="u" class="text-text-muted">{{ u }}</li>
-                <li v-for="u in party.readyUsers" :key="u" class="text-[#4caf50]">{{ u }}</li>
-              </ul>
+                <button v-if="party.currentVideo.selected_by === getClientId()" type="button"
+                  class="text-inherit bg-transparent border border-current rounded-[7px] px-2.5 py-[5px] cursor-pointer"
+                  data-action="retry-for-everyone" @click="party.retryVideoSelection()">
+                  {{ t('party.restart_for_everyone') }}
+                </button>
+                <button type="button"
+                  class="text-inherit bg-transparent border border-current rounded-[7px] px-2.5 py-[5px] cursor-pointer"
+                  data-action="dismiss-selection-issue" @click="party.dismissVideoSelection()">
+                  {{ t('party.dismiss') }}
+                </button>
+              </span>
             </div>
-          </div>
-          <VideoPlayer ref="videoPlayer" :stream-url="party.myStreamUrl || ''" :title="party.currentVideo.title"
-            :playing="party.playbackState.playing" :stream-offset="party.streamOffset" @play="onVideoPlay"
-            @pause="onVideoPause" @seeking="onVideoSeeking" @seeked="onVideoSeeked" @timeupdate="onVideoTimeUpdate"
-            @ended="onVideoEnded" @ready="onStreamReady" />
-          <!-- Auto-advance countdown overlays the video, centered.
+            <div v-if="party.readyCheckActive"
+              class="absolute inset-0 z-10 flex items-center justify-center bg-black/70">
+              <div class="text-center text-white p-6">
+                <span
+                  class="inline-block w-8 h-8 border-[3px] border-white/30 border-t-white rounded-full animate-[spin_0.8s_linear_infinite] mb-2" />
+                <p>{{ t('party.waiting_for_everyone_to_load') }}</p>
+                <ul class="list-none p-0 mt-2">
+                  <li v-for="u in party.waitingUsers" :key="u" class="text-text-muted">{{ u }}</li>
+                  <li v-for="u in party.readyUsers" :key="u" class="text-[#4caf50]">{{ u }}</li>
+                </ul>
+              </div>
+            </div>
+            <VideoPlayer ref="videoPlayer" :stream-url="party.myStreamUrl || ''" :title="party.currentVideo.title"
+              :playing="party.playbackState.playing" :stream-offset="party.streamOffset" @play="onVideoPlay"
+              @pause="onVideoPause" @seeking="onVideoSeeking" @seeked="onVideoSeeked" @timeupdate="onVideoTimeUpdate"
+              @ended="onVideoEnded" @ready="onStreamReady">
+              <template #settings>
+                <VideoControls :party-id="party.partyId!" :item-id="party.currentVideo.item_id"
+                  :stream-url="party.myStreamUrl || ''" :quality="party.currentVideo.quality || '1080p-high'"
+                  :current-time="currentTime" :media-source-id="party.currentVideo.media_source_id ?? undefined"
+                  :audio-index="party.currentVideo.audio_index ?? null"
+                  :subtitle-index="party.currentVideo.subtitle_index ?? null"
+                  :run-time-seconds="party.currentVideo.run_time_seconds ?? undefined"
+                  :binge-available="party.bingeWatch.available" :binge-active="party.bingeWatch.active"
+                  :binge-visible="auth.isHost && party.currentVideo.item_type === 'Episode'"
+                  @change-streams="onChangeStreams" @change-text-subtitle="onChangeTextSubtitle"
+                  @skip-intro="onSkipIntro" @toggle-binge="toggleBingeWatch" />
+              </template>
+            </VideoPlayer>
+            <!-- Auto-advance countdown overlays the video, centered.
                Lives inside video-wrapper so it pins to the player
                element and never bleeds onto the chat / topbar / seekbar. -->
-          <AutoAdvanceModal />
+            <AutoAdvanceModal />
+          </div>
+        </main>
 
-          <VideoControls :party-id="party.partyId!" :item-id="party.currentVideo.item_id"
-            :stream-url="party.myStreamUrl || ''" :quality="party.currentVideo.quality || '1080p-high'"
-            :current-time="currentTime" :media-source-id="party.currentVideo.media_source_id ?? undefined"
-            :audio-index="party.currentVideo.audio_index ?? null"
-            :subtitle-index="party.currentVideo.subtitle_index ?? null"
-            :run-time-seconds="party.currentVideo.run_time_seconds ?? undefined"
-            :binge-available="party.bingeWatch.available" :binge-active="party.bingeWatch.active"
-            :binge-visible="auth.isHost && party.currentVideo.item_type === 'Episode'" @change-streams="onChangeStreams"
-            @change-text-subtitle="onChangeTextSubtitle" @skip-intro="onSkipIntro" @jump="onJump" @seek-to="onSeekTo"
-            @toggle-binge="toggleBingeWatch" />
-        </div>
-      </main>
+        <!-- Chat -->
+        <div v-if="showMobileChat" id="party-chat-panel"
+          class="party-chat-panel w-auto min-w-0 min-h-0 overflow-hidden flex flex-col bg-(--bg-secondary) border-l border-(--border-subtle)"
+          :class="{ hidden: showLibrary }" :style="chatAppearanceStyle">
+          <div
+            class="chat-header p-[var(--space-sm)_var(--space-md)] border-b border-[var(--border-subtle)] flex justify-between items-center bg-[var(--bg-secondary)]">
+            <h3 class="m-0 text-[0.95rem] font-medium">{{ t('party.chat') }}</h3>
+            <div class="flex items-center gap-[var(--space-sm)]">
+              <button type="button"
+                class="flex items-center gap-[var(--space-xs)] border-0 bg-transparent p-0 text-inherit cursor-pointer font-[inherit]"
+                :title="showParticipants ? t('party.hide_participants') : t('party.show_participants')"
+                :aria-expanded="showParticipants"
+                :aria-label="showParticipants ? t('party.hide_participants') : t('party.show_participants')"
+                @click="showParticipants = !showParticipants">
+                <span
+                  class="bg-[var(--accent-primary-dim)] text-[var(--accent-primary)] px-[0.55rem] py-[0.1rem] rounded-full text-[0.75rem] font-bold">{{
+                    party.userCount }}</span>
+                <span class="participant-arrow text-[0.7rem] text-text-muted transition-transform"
+                  :class="{ 'rotate-180': showParticipants }">&#9662;</span>
+              </button>
+              <button class="chat-close-btn" type="button" @click="showMobileChat = false"
+                :title="t('party.close_chat')" :aria-label="t('party.close_chat')">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div v-if="showParticipants"
+            class="border-b border-[var(--border-subtle)] p-[var(--space-xs)_var(--space-md)] bg-[var(--bg-surface)]">
+            <div class="flex">
+              <button
+                class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[var(--bg-surface-hover)] border-[var(--border-hover)] btn-ghost btn-small"
+                @click.stop="showAvatarModal = true">
+                {{ t('party.my_avatar') }}
+              </button>
+            </div>
+            <div v-for="user in party.users" :key="user"
+              class="flex items-center gap-[var(--space-sm)] p-[var(--space-xs)_0] text-[0.85rem] text-text-secondary"
+              :class="{ 'text-[var(--accent-primary)] font-bold': user === party.username }">
+              <img :src="avatarSrc(user)" class="w-[22px] h-[22px] rounded-full shrink-0" :alt="user" />
+              <span>{{ user }}</span>
+              <span v-if="user === party.username" class="font-normal text-[0.75rem] text-text-muted">{{ t('party.you')
+                }}</span>
+            </div>
+          </div>
 
-      <!-- Chat -->
-      <aside id="party-chat-panel"
-        class="relative w-auto min-w-0 min-h-0 flex flex-col bg-[linear-gradient(180deg,rgba(11,14,28,0.6)_0%,rgba(6,7,13,0.6)_100%)] backdrop-blur-[20px] border-l border-[var(--border-subtle)]"
-        :class="{ 'chat-mobile-open': showMobileChat, hidden: showLibrary }" :style="chatAppearanceStyle">
-        <div class="absolute left-[-6px] top-0 bottom-0 w-[12px] z-2 cursor-col-resize touch-none" role="separator"
-          tabindex="0" aria-orientation="vertical" aria-controls="party-chat-panel"
-          :aria-label="t('party.resize_chat_panel')" :aria-valuemin="minChatWidth" :aria-valuemax="maxChatWidth"
-          :aria-valuenow="chatWidth" :title="t('party.resize_chat_hint')" @pointerdown="startChatResize"
-          @pointermove="moveChatResize" @pointerup="endChatResize" @pointercancel="endChatResize"
-          @lostpointercapture="endChatResize" @keydown="resizeChatWithKeyboard" @dblclick="resetChatWidth" />
-        <div
-          class="p-[var(--space-sm)_var(--space-md)] border-b border-[var(--border-subtle)] flex justify-between items-center">
-          <h3 class="m-0 text-[0.95rem] font-medium">{{ t('party.chat') }}</h3>
-          <div class="flex items-center gap-[var(--space-sm)]">
-            <button type="button"
-              class="flex items-center gap-[var(--space-xs)] border-0 bg-transparent p-0 text-inherit cursor-pointer font-[inherit]"
-              :title="showParticipants ? t('party.hide_participants') : t('party.show_participants')"
-              :aria-expanded="showParticipants"
-              :aria-label="showParticipants ? t('party.hide_participants') : t('party.show_participants')"
-              @click="showParticipants = !showParticipants">
-              <span
-                class="bg-[var(--accent-primary-dim)] text-[var(--accent-primary)] px-[0.55rem] py-[0.1rem] rounded-full text-[0.75rem] font-bold">{{
-                  party.userCount }}</span>
-              <span class="participant-arrow text-[0.7rem] text-text-muted transition-transform"
-                :class="{ 'rotate-180': showParticipants }">&#9662;</span>
-            </button>
-            <button class="chat-close-btn hidden" type="button" @click="showMobileChat = false"
-              :title="t('party.close_chat')">{{ t('party.close') }}</button>
-          </div>
-        </div>
-        <div v-if="showParticipants"
-          class="border-b border-[var(--border-subtle)] p-[var(--space-xs)_var(--space-md)] bg-[var(--bg-surface)]">
-          <div class="flex">
-            <button
-              class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[var(--bg-surface-hover)] border-[var(--border-hover)] btn-ghost btn-small"
-              @click.stop="showAvatarModal = true">
-              {{ t('party.my_avatar') }}
-            </button>
-          </div>
-          <div v-for="user in party.users" :key="user"
-            class="flex items-center gap-[var(--space-sm)] p-[var(--space-xs)_0] text-[0.85rem] text-text-secondary"
-            :class="{ 'text-[var(--accent-primary)] font-bold': user === party.username }">
-            <img :src="avatarSrc(user)" class="w-[22px] h-[22px] rounded-full shrink-0" :alt="user" />
-            <span>{{ user }}</span>
-            <span v-if="user === party.username" class="font-normal text-[0.75rem] text-text-muted">{{ t('party.you')
-            }}</span>
-          </div>
-        </div>
-        <div
-          class="flex-1 overflow-y-auto p-[var(--space-sm)_var(--space-md)] font-[family-name:var(--chat-font-family,var(--font-sans))] text-[length:var(--chat-font-size,14px)] leading-[1.5]"
-          role="status" aria-live="polite" aria-relevant="additions text">
-          <div v-for="(msg, i) in chatMessages" :key="i"
-            :class="['mb-[var(--space-xs)] px-[var(--space-xs)]', { 'system-msg': msg.system }]">
-            <template v-if="msg.system">
-              <div class="flex justify-center px-[var(--space-xs)]">
-                <div
-                  class="inline-flex items-center gap-6 p-1 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-full text-text-muted text-[0.88em] font-medium max-w-full text-center">
-                  <svg class="text-[var(--accent-primary)] shrink-0" viewBox="0 0 24 24" width="12" height="12"
-                    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                    aria-hidden="true">
-                    <polyline points="20 6 9 17 4 12" />
-                  </svg>
-                  <span>{{ msg.message }}</span>
+          <div
+            class="flex-1 min-h-0 overflow-y-auto p-[var(--space-sm)_var(--space-md)] font-[family-name:var(--chat-font-family,var(--font-sans))] text-[length:var(--chat-font-size,14px)] leading-[1.5)] bg-[var(--bg-deep)]"
+            role="status" aria-live="polite" aria-relevant="additions text">
+            <div v-for="(msg, i) in chatMessages" :key="i"
+              :class="['mb-[var(--space-xs)] px-[var(--space-xs)]', { 'system-msg': msg.system }]">
+              <template v-if="msg.system">
+                <div class="flex justify-center px-[var(--space-xs)]">
+                  <div
+                    class="inline-flex items-center gap-6 p-1 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-full text-text-muted text-[0.88em] font-medium max-w-full text-center">
+                    <svg class="text-[var(--accent-primary)] shrink-0" viewBox="0 0 24 24" width="12" height="12"
+                      fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                      aria-hidden="true">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                    <span>{{ msg.message }}</span>
+                  </div>
                 </div>
-              </div>
-            </template>
-            <template v-else>
-              <div class="flex items-end gap-[var(--space-sm)]"
-                :class="{ 'justify-end': msg.username === party.username }">
-                <img v-if="msg.username !== party.username" :src="chatAvatarSrc(msg)"
-                  class="w-[28px] h-[28px] mt-[1px] rounded-full shrink-0" :alt="msg.username" />
-                <div
-                  class="flex flex-col gap-[2px] px-2 py-1 rounded-[var(--radius-md)] max-w-[75%] min-w-0 break-words text-inherit"
-                  :class="{ 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-bl-[var(--radius-sm)]': msg.username !== party.username, 'bg-[var(--accent-primary-dim)] border border-[var(--border-accent)] rounded-br-[var(--radius-sm)]': msg.username === party.username }">
-                  <strong class="text-[0.88em] font-bold"
-                    :class="{ 'text-[var(--accent-primary)]': msg.username !== party.username, 'text-[var(--accent-secondary)]': msg.username === party.username }">{{
-                      msg.username }}</strong>
-                  <span>{{ msg.message }}</span>
+              </template>
+              <template v-else>
+                <div class="flex items-end gap-[var(--space-sm)]"
+                  :class="{ 'justify-end': msg.username === party.username }">
+                  <img v-if="msg.username !== party.username" :src="chatAvatarSrc(msg)"
+                    class="w-[28px] h-[28px] mt-[1px] rounded-full shrink-0" :alt="msg.username" />
+                  <div
+                    class="flex flex-col gap-[2px] px-2 py-1 rounded-[var(--radius-md)] max-w-[75%] min-w-0 break-words text-inherit"
+                    :class="{ 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-bl-[var(--radius-sm)]': msg.username !== party.username, 'bg-[var(--accent-primary-dim)] border border-[var(--border-accent)] rounded-br-[var(--radius-sm)]': msg.username === party.username }">
+                    <strong class="text-[0.88em] font-bold"
+                      :class="{ 'text-[var(--accent-primary)]': msg.username !== party.username, 'text-[var(--accent-secondary)]': msg.username === party.username }">{{
+                        msg.username }}</strong>
+                    <span>{{ msg.message }}</span>
+                  </div>
+                  <img v-if="msg.username === party.username" :src="chatAvatarSrc(msg)"
+                    class="w-[28px] h-[28px] mt-[1px] rounded-full shrink-0" :alt="msg.username" />
                 </div>
-                <img v-if="msg.username === party.username" :src="chatAvatarSrc(msg)"
-                  class="w-[28px] h-[28px] mt-[1px] rounded-full shrink-0" :alt="msg.username" />
-              </div>
-            </template>
+              </template>
+            </div>
           </div>
-        </div>
-        <div class="border-t border-[var(--border-subtle)]">
-          <div class="flex items-center gap-2 bg-[var(--bg-surface)] p-1 transition">
-            <input v-model="chatInput" @keypress.enter="sendChat" :placeholder="t('party.type_a_message')"
-              class="flex-1 min-w-0 p-2 bg-none border-0 font-[family-name:var(--chat-font-family,var(--font-sans))] text-[length:var(--chat-font-size,14px)] text-text-primary outline-none focus:bg-none focus:border-0 focus:shadow-none" />
-            <button @click="sendChat"
-              class="rounded-sm grid p-3 bg-[var(--bg-surface)] place-items-center text-[var(--bg-deep)] border-0 shrink-0 cursor-pointer transition transform hover:-translate-y-[1px] hover:shadow-[0_4px_12px_rgba(34,211,238,0.4)] active:translate-y-0 disabled:opacity-45 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none"
-              :title="t('party.send')" :aria-label="t('party.send_message')" :disabled="chatRateLimitRetryAfter > 0">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"
-                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="22" y1="2" x2="11" y2="13" />
-                <polygon points="22 2 15 22 11 13 2 9 22 2" />
-              </svg>
-            </button>
-          </div>
+          <div
+            class="chat-composer-wrap border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-[var(--space-sm)]">
+            <div
+              class="chat-composer flex items-center gap-2 bg-[var(--bg-surface)] p-1.5 rounded-[12px] border border-[var(--border-subtle)] transition">
+              <input v-model="chatInput" @keypress.enter="sendChat" :placeholder="t('party.type_a_message')"
+                class="chat-composer-input flex-1 min-w-0 p-2 bg-transparent border-0 font-[family-name:var(--chat-font-family,var(--font-sans))] text-[length:var(--chat-font-size,14px)] text-text-primary outline-none" />
+              <button @click="sendChat"
+                class="chat-send-btn rounded-[9px] grid p-2.5 bg-accent place-items-center text-[var(--bg-deep)] border-0 shrink-0 cursor-pointer transition hover:bg-[#67e8f9] disabled:opacity-45 disabled:cursor-not-allowed"
+                :title="t('party.send')" :aria-label="t('party.send_message')" :disabled="chatRateLimitRetryAfter > 0">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"
+                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="22" y1="2" x2="11" y2="13" />
+                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                </svg>
+              </button>
+            </div>
 
-          <p v-if="chatRateLimitError" class="text-[var(--color-danger)]" role="alert">
-            {{ chatRateLimitError }}
-            <span v-if="chatRateLimitRetryAfter > 0">
-              {{ t('party.retry_in_sentence', { count: chatRateLimitRetryAfter }) }}
-            </span>
-          </p>
-          <div v-if="chatUnsentDrafts.length" class="flex flex-wrap items-center gap-1 mt-[1px] text-[0.78rem]">
-            <span class="text-[var(--text-muted)]">{{ t('party.not_sent_tap_to_restore') }}</span>
-            <button v-for="(draft, index) in chatUnsentDrafts" :key="`${index}-${draft}`" type="button"
-              class="max-w-full overflow-hidden text-ellipsis whitespace-nowrap px-2 py-0.5 border border-white/20 rounded-full bg-white/[0.06] text-inherit cursor-pointer disabled:cursor-not-allowed disabled:opacity-55"
-              :disabled="!!chatInput" :title="draft" @click="restoreChatDraft(index)">
-              {{ draft }}
-            </button>
+            <p v-if="chatRateLimitError" class="text-[var(--color-danger)]" role="alert">
+              {{ chatRateLimitError }}
+              <span v-if="chatRateLimitRetryAfter > 0">
+                {{ t('party.retry_in_sentence', { count: chatRateLimitRetryAfter }) }}
+              </span>
+            </p>
+            <div v-if="chatUnsentDrafts.length" class="flex flex-wrap items-center gap-1 mt-[1px] text-[0.78rem]">
+              <span class="text-[var(--text-muted)]">{{ t('party.not_sent_tap_to_restore') }}</span>
+              <button v-for="(draft, index) in chatUnsentDrafts" :key="`${index}-${draft}`" type="button"
+                class="max-w-full overflow-hidden text-ellipsis whitespace-nowrap px-2 py-0.5 border border-white/20 rounded-full bg-white/[0.06] text-inherit cursor-pointer disabled:cursor-not-allowed disabled:opacity-55"
+                :disabled="!!chatInput" :title="draft" @click="restoreChatDraft(index)">
+                {{ draft }}
+              </button>
+            </div>
           </div>
         </div>
-      </aside>
-      <button v-if="showMobileChat" class="hidden" :aria-label="t('party.close_chat')"
-        @click="showMobileChat = false" />
+        <button v-if="showMobileChat" class="hidden" :aria-label="t('party.close_chat')"
+          @click="showMobileChat = false" />
+      </div>
     </div>
   </div>
 
@@ -2082,13 +2067,18 @@ async function submitBecomeHost(payload: { username: string; password: string })
 .party-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, var(--chat-panel-width, 360px));
+  grid-template-rows: minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   overflow: hidden;
   position: relative;
 }
 
-.party-container.library-open .party-content {
+.party-content.chat-hidden {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.library-open .party-content {
   grid-template-columns: minmax(0, 1fr) minmax(300px, var(--chat-panel-width, 360px));
 }
 
@@ -2117,7 +2107,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 }
 
 /* Browsing takes the player's place without unmounting its active stream. */
-.party-container.library-open .video-area {
+.library-open .video-area {
   display: none;
 }
 
@@ -2441,20 +2431,25 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
 .chat-close-btn {
   display: none;
-  background: var(--bg-surface);
+  background: transparent;
   color: var(--text-secondary);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  padding: 5px 10px;
+  padding: 5px;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
   font-size: 12px;
   font-family: var(--font-sans);
   cursor: pointer;
-  transition: background var(--transition-fast), border-color var(--transition-fast);
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
 }
 
 .chat-close-btn:hover {
-  background: var(--bg-surface-hover);
+  background: var(--bg-surface);
   border-color: var(--border-hover);
+  color: var(--text-primary);
 }
 
 .participant-list {
@@ -2760,48 +2755,90 @@ async function submitBecomeHost(payload: { username: string; password: string })
   .brand-name {
     display: none;
   }
+}
 
-  .mobile-chat-toggle {
-    display: inline-flex;
-  }
+.header-actions {
+  position: relative;
+}
 
-  .party-content {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.header-menu-toggle {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
 
-  .chat-panel {
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: min(92vw, 380px);
-    max-width: 100vw;
-    z-index: 1001;
-    transform: translateX(100%);
-    transition: transform var(--transition-fast);
-    box-shadow: var(--shadow-lg);
-    padding-top: var(--safe-top);
-    padding-bottom: var(--safe-bottom);
-  }
+.header-menu-backdrop {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
 
-  .chat-panel.chat-mobile-open {
-    transform: translateX(0);
-  }
+.header-actions-main {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  min-width: 220px;
+  padding: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  background: rgba(11, 14, 28, 0.96);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+}
 
-  .chat-close-btn {
-    display: inline-flex;
-  }
+.header-actions-main.header-actions-main-open {
+  display: flex;
+}
 
-  .chat-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    background: rgba(0, 0, 0, 0.45);
-    border: 0;
-    padding: 0;
-    cursor: pointer;
-  }
+.header-actions-main>.inline-flex {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.header-menu-watchers {
+  display: block;
+  padding: 4px 2px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.party-content {
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, auto);
+  overflow-y: auto;
+}
+
+.party-content>main,
+.video-wrapper {
+  min-height: 480px;
+}
+
+.video-wrapper {
+  flex: 0 0 auto;
+}
+
+#party-chat-panel {
+  border-left: 0;
+  border-top: 1px solid var(--border-subtle);
+  min-height: 280px;
+}
+
+.chat-close-btn {
+  display: inline-flex;
 }
 
 @media (min-width: 761px) and (max-width: 1280px) {
@@ -2815,41 +2852,18 @@ async function submitBecomeHost(payload: { username: string; password: string })
   }
 }
 
+.video-and-chat {
+  display: flex;
+  flex: row;
+}
+
 @media (max-width: 760px) {
-  .party-container.library-open .party-header {
+  .video-and-chat {
+    flex: col;
+  }
+
+  .library-open .party-header {
     display: none;
-  }
-
-  .party-header {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "brand"
-      "status"
-      "actions";
-    gap: 10px;
-  }
-
-  .header-brand,
-  .header-status,
-  .header-actions {
-    justify-content: flex-start;
-  }
-
-  .header-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .header-utility {
-    margin-left: 0;
-    justify-content: flex-start;
-  }
-
-  .chip-btn,
-  .btn-leave {
-    justify-content: center;
-    min-height: 40px;
   }
 
   .leave-label {
@@ -2895,7 +2909,12 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
   .party-content {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(220px, 40dvh);
     overflow: hidden;
+  }
+
+  .party-content.chat-hidden {
+    grid-template-rows: minmax(0, 1fr);
   }
 
   .library-panel {
@@ -2906,8 +2925,9 @@ async function submitBecomeHost(payload: { username: string; password: string })
     border-right: 0;
   }
 
-  .chat-panel {
-    width: min(100vw, 420px);
+  #party-chat-panel {
+    width: 100%;
+    max-width: none;
   }
 }
 

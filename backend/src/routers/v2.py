@@ -158,10 +158,10 @@ def auth_status(
 @router.get(
     "/libraries",
     response_model=MediaPageV2,
-    responses={**PARTY_UNLOCKED_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
+    responses={**PARTY_HOST_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
 )
 async def libraries(
-    party_session: PartySession = Depends(require_party_unlocked),
+    party_session: PartySession = Depends(require_party_host),
     provider=Depends(get_media_server),
 ):
     party = party_session.party
@@ -176,11 +176,11 @@ async def libraries(
 @router.post(
     "/items/query",
     response_model=MediaPageV2,
-    responses={**PARTY_UNLOCKED_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
+    responses={**PARTY_HOST_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
 )
 async def query_items(
     body: CatalogQueryV2,
-    party_session: PartySession = Depends(require_party_unlocked),
+    party_session: PartySession = Depends(require_party_host),
     provider=Depends(get_media_server),
 ):
     party = party_session.party
@@ -195,11 +195,11 @@ async def query_items(
 @router.post(
     "/items/prefixes",
     response_model=PrefixesV2,
-    responses={**PARTY_UNLOCKED_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
+    responses={**PARTY_HOST_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
 )
 async def item_prefixes(
     body: CatalogQueryV2,
-    party_session: PartySession = Depends(require_party_unlocked),
+    party_session: PartySession = Depends(require_party_host),
     provider=Depends(get_media_server),
 ):
     party = party_session.party
@@ -214,13 +214,13 @@ async def item_prefixes(
 @router.get(
     "/items/filter-options",
     response_model=FilterOptionsResponse,
-    responses={**PARTY_UNLOCKED_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
+    responses={**PARTY_HOST_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
 )
 async def filter_options(
     parent_id: str | None = None,
     include_kinds: str | None = None,
     media_kinds: str | None = None,
-    party_session: PartySession = Depends(require_party_unlocked),
+    party_session: PartySession = Depends(require_party_host),
     provider=Depends(get_media_server),
 ):
     party = party_session.party
@@ -240,12 +240,12 @@ async def filter_options(
 @router.get(
     "/items/search",
     response_model=MediaPageV2,
-    responses={**PARTY_UNLOCKED_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
+    responses={**PARTY_HOST_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
 )
 async def search_items(
     q: str = Query(min_length=1, max_length=200),
     limit: int = Query(default=50, ge=1, le=100),
-    party_session: PartySession = Depends(require_party_unlocked),
+    party_session: PartySession = Depends(require_party_host),
     provider=Depends(get_media_server),
 ):
     party = party_session.party
@@ -266,11 +266,11 @@ async def search_items(
 @router.get(
     "/items/search/groups",
     response_model=GroupedSearchV2,
-    responses={**PARTY_UNLOCKED_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
+    responses={**PARTY_HOST_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
 )
 async def grouped_search(
     q: str = Query(min_length=2, max_length=200),
-    party_session: PartySession = Depends(require_party_unlocked),
+    party_session: PartySession = Depends(require_party_host),
     provider=Depends(get_media_server),
 ):
     party = party_session.party
@@ -303,14 +303,14 @@ async def grouped_search(
     "/items/{item_id}/sections/{section}",
     response_model=MediaSectionV2,
     responses={
-        **PARTY_UNLOCKED_RESPONSES,
+        **PARTY_HOST_RESPONSES,
         502: {"model": HTTPErrorResponse, "description": "Section unavailable"},
     },
 )
 async def item_section(
     item_id: str,
     section: Literal["related", "trailers", "extras"],
-    party_session: PartySession = Depends(require_party_unlocked),
+    party_session: PartySession = Depends(require_party_host),
     provider=Depends(get_media_server),
 ):
     party = party_session.party
@@ -329,14 +329,14 @@ async def item_section(
     "/items/{item_id}",
     response_model=MediaItemDetailsV2,
     responses={
-        **PARTY_UNLOCKED_RESPONSES,
+        **PARTY_HOST_RESPONSES,
         404: {"model": HTTPErrorResponse, "description": "Item or party no longer exists"},
         **_UPSTREAM_FAILURE_RESPONSES,
     },
 )
 async def item_details(
     item_id: str,
-    party_session: PartySession = Depends(require_party_unlocked),
+    party_session: PartySession = Depends(require_party_host),
     provider=Depends(get_media_server),
 ):
     party = party_session.party
@@ -547,11 +547,11 @@ async def item_streams(
 @router.get(
     "/items/{series_id}/seasons",
     response_model=MediaPageV2,
-    responses={**PARTY_UNLOCKED_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
+    responses={**PARTY_HOST_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
 )
 async def series_seasons(
     series_id: str,
-    party_session: PartySession = Depends(require_party_unlocked),
+    party_session: PartySession = Depends(require_party_host),
     provider=Depends(get_media_server),
 ):
     party = party_session.party
@@ -566,12 +566,12 @@ async def series_seasons(
 @router.get(
     "/items/{series_id}/episodes",
     response_model=MediaPageV2,
-    responses={**PARTY_UNLOCKED_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
+    responses={**PARTY_HOST_RESPONSES, **_UPSTREAM_FAILURE_RESPONSES},
 )
 async def series_episodes(
     series_id: str,
     season_id: str | None = None,
-    party_session: PartySession = Depends(require_party_unlocked),
+    party_session: PartySession = Depends(require_party_host),
     provider=Depends(get_media_server),
 ):
     party = party_session.party

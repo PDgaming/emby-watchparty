@@ -56,10 +56,6 @@ class ChatPayload(PartyPayload):
     request_id: str | None = None
 
 
-class ToggleLibraryPayload(PartyPayload):
-    show: bool
-
-
 class SelectVideoPayload(PartyPayload):
     selection_id: str = ""
     item_id: str
@@ -109,7 +105,6 @@ INBOUND_MODELS: dict[str, type[SocketPayload]] = {
     "join_vote": JoinVotePayload,
     "update_avatar": UpdateAvatarPayload,
     "chat_message": ChatPayload,
-    "toggle_library": ToggleLibraryPayload,
     "select_video": SelectVideoPayload,
     "retry_video_selection": VideoSelectionActionPayload,
     "cancel_video_selection": VideoSelectionActionPayload,
@@ -293,10 +288,6 @@ class RateLimitedOutbound(MessageOutbound):
     request_id: str | None = None
 
 
-class ToggleLibraryOutbound(OutboundPayload):
-    show: bool
-
-
 class HostOutbound(OutboundPayload):
     host_username: str | None = None
     host_client_id: str | None = None
@@ -390,7 +381,6 @@ OUTBOUND_MODELS: dict[str, type[OutboundPayload]] = {
     "drift_correction": TimedOutbound,
     "chat_message": ChatOutbound,
     "rate_limited": RateLimitedOutbound,
-    "toggle_library": ToggleLibraryOutbound,
     "host_changed": HostOutbound,
     "host_left": HostOutbound,
     "host_reclaimed": HostOutbound,

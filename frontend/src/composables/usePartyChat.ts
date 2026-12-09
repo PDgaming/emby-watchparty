@@ -18,7 +18,7 @@ export function usePartyChat(socket: SocketStore, party: PartyStore) {
   const messages = ref<ChatMessage[]>([])
   const input = ref('')
   const showParticipants = ref(false)
-  const showMobileChat = ref(false)
+  const showMobileChat = ref(true)
   const rateLimitError = ref<string | null>(null)
   const rateLimitRetryAfter = ref(0)
   // Refused messages that could not go straight back into the composer because

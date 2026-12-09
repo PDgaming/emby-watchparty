@@ -1192,8 +1192,10 @@ def register(ctx):
             return
 
         caller_client_id = _client_id_for_sid(party, sid)
-        if party.current_video.selected_by != caller_client_id:
-            await sio.emit("error", {"message": "Only the selector can stop the video"}, to=sid)
+        # Only the host drives the room. A guest's Stop button is hidden, and
+        # a guest emitting this directly must not end the film for everyone.
+        if not caller_client_id or caller_client_id != party.host_client_id:
+            await sio.emit("error", {"message": "Only the host can stop the video"}, to=sid)
             return
 
         video_title = party.current_video.title

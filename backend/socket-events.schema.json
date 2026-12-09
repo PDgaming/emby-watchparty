@@ -558,24 +558,6 @@
       "title": "PartyPayload",
       "type": "object"
     },
-    "toggle_library": {
-      "properties": {
-        "party_id": {
-          "title": "Party Id",
-          "type": "string"
-        },
-        "show": {
-          "title": "Show",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "party_id",
-        "show"
-      ],
-      "title": "ToggleLibraryPayload",
-      "type": "object"
-    },
     "update_avatar": {
       "properties": {
         "avatar_uuid": {
@@ -2477,20 +2459,6 @@
         "playback_state"
       ],
       "title": "SyncStateOutbound",
-      "type": "object"
-    },
-    "toggle_library": {
-      "additionalProperties": false,
-      "properties": {
-        "show": {
-          "title": "Show",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "show"
-      ],
-      "title": "ToggleLibraryOutbound",
       "type": "object"
     },
     "user_joined": {

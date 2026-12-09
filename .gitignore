@@ -25,6 +25,8 @@ wheels/
 
 # Environment variables
 .env
+.env.dev
+.env.prod
 *.zip
 
 # internal tools

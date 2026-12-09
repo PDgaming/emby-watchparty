@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
 import { qualityLabel } from '@/i18n/filters'
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { api } from '@/api/client'
 
 interface AudioStream {
@@ -52,11 +52,6 @@ const props = defineProps<{
   // the party's choice for this viewer.
   audioIndex?: number | null
   subtitleIndex?: number | null
-  // Optional total runtime in seconds. Used to clamp the
-  // jump-to-timestamp input so a typo can't seek past the end of
-  // media. When null the popover still works but the validation
-  // only blocks negative / unparseable values.
-  runTimeSeconds?: number | null
   // Binge-watching surface: shown only when the admin's master switch
   // is on (bingeAvailable), the current item is an Episode, and the
   // viewer is the host (PartyView gates this -- this component does
@@ -73,15 +68,6 @@ const emit = defineEmits<{
   'change-streams': [payload: { audioIndex: number; subtitleIndex: number; quality: string; mediaSourceId?: string }]
   'change-text-subtitle': [payload: { index: number; url: string | null }]
   'skip-intro': [endTime: number]
-  // Relative jump in seconds. Sign indicates direction (-30, -10, +10,
-  // +30). PartyView computes the target media time and routes through
-  // the party seek path so everyone moves together.
-  'jump': [seconds: number]
-  // Absolute jump-to in media seconds. Emitted by the Jump/Seek
-  // popover when the host commits a timestamp; PartyView routes it
-  // through the same `seek` socket path as the relative jump so the
-  // server-broadcast drives everyone's <video>.
-  'seek-to': [absoluteSeconds: number]
   'toggle-binge': []
 }>()
 
@@ -158,6 +144,8 @@ const showIntroButton = computed(() => {
   if (!intro.value) return false
   return props.currentTime >= intro.value.start && props.currentTime < intro.value.end
 })
+
+watch(showIntroButton, (available) => emit('intro-available', available), { immediate: true })
 
 function selectedBurnedSubtitleIndex(): number {
   const track = subtitleTracks.value.find((t) => t.index === selectedSubtitle.value)
@@ -333,122 +321,6 @@ function onSkipIntro() {
   }
 }
 
-// ----- Jump-to-timestamp popover ------------------------------------
-// Clicking the "Jump/Seek" label opens a small popover with a single
-// input. The host types a timestamp + Enter (or clicks Go) to seek
-// the whole party to that absolute media position. Routes through the
-// same `seek` socket path as the +/- buttons via the seek-to emit, so
-// the server broadcast is what actually moves everyone's video.
-const seekPopoverOpen = ref(false)
-const seekInput = ref('')
-const seekInputEl = ref<HTMLInputElement | null>(null)
-const seekRoot = ref<HTMLDivElement | null>(null)
-
-function parseTimestampInput(input: string): number | null {
-  const trimmed = input.trim()
-  if (!trimmed) return null
-
-  // Colon-separated: H:M:S, M:S, or S. Each part must be a non-
-  // negative integer. Sum into seconds.
-  if (trimmed.includes(':')) {
-    const parts = trimmed.split(':')
-    if (parts.length < 1 || parts.length > 3) return null
-    const nums: number[] = []
-    for (const p of parts) {
-      if (!/^\d+$/.test(p)) return null
-      nums.push(parseInt(p, 10))
-    }
-    if (nums.length === 3) return nums[0]! * 3600 + nums[1]! * 60 + nums[2]!
-    if (nums.length === 2) return nums[0]! * 60 + nums[1]!
-    return nums[0]!
-  }
-
-  // Digit-only: pad to even length on the left, then split into
-  // 2-digit chunks from the right. "104" -> "0104" -> 1:04. Matches
-  // how a digital alarm-clock entry feels. The pairs become
-  // [HH, MM, SS] or [MM, SS] or [SS]. Anything longer than 3 pairs
-  // sums day*86400 + h*3600 + m*60 + s so very long inputs still
-  // resolve to a deterministic seconds value before the runtime
-  // clamp clips them.
-  if (!/^\d+$/.test(trimmed)) return null
-  const padded = trimmed.length % 2 === 0 ? trimmed : '0' + trimmed
-  const pairs: number[] = []
-  for (let i = 0; i < padded.length; i += 2) {
-    pairs.push(parseInt(padded.slice(i, i + 2), 10))
-  }
-  if (pairs.length === 1) return pairs[0]!
-  if (pairs.length === 2) return pairs[0]! * 60 + pairs[1]!
-  if (pairs.length === 3) return pairs[0]! * 3600 + pairs[1]! * 60 + pairs[2]!
-  if (pairs.length === 4) {
-    return pairs[0]! * 86400 + pairs[1]! * 3600 + pairs[2]! * 60 + pairs[3]!
-  }
-  return null
-}
-
-const parsedSeekSeconds = computed<number | null>(() => parseTimestampInput(seekInput.value))
-
-const seekPreview = computed<string>(() => {
-  const s = parsedSeekSeconds.value
-  if (s === null || s < 0) return ''
-  const clamped = clampSeekTarget(s)
-  return formatSeconds(clamped)
-})
-
-const seekValid = computed<boolean>(() => {
-  const s = parsedSeekSeconds.value
-  return s !== null && s >= 0
-})
-
-function clampSeekTarget(seconds: number): number {
-  let v = Math.max(0, seconds)
-  if (props.runTimeSeconds && props.runTimeSeconds > 5) {
-    v = Math.min(v, props.runTimeSeconds - 5)
-  }
-  return v
-}
-
-function formatSeconds(total: number): string {
-  const s = Math.max(0, Math.floor(total))
-  const hh = Math.floor(s / 3600)
-  const mm = Math.floor((s % 3600) / 60)
-  const ss = s % 60
-  if (hh > 0) {
-    return `${hh}:${mm.toString().padStart(2, '0')}:${ss.toString().padStart(2, '0')}`
-  }
-  return `${mm}:${ss.toString().padStart(2, '0')}`
-}
-
-function closeSeekPopover() {
-  seekPopoverOpen.value = false
-  seekInput.value = ''
-}
-
-function commitSeek() {
-  if (!seekValid.value) return
-  const target = clampSeekTarget(parsedSeekSeconds.value!)
-  emit('seek-to', target)
-  closeSeekPopover()
-}
-
-function onSeekKey(e: KeyboardEvent) {
-  if (e.key === 'Enter') {
-    e.preventDefault()
-    commitSeek()
-  } else if (e.key === 'Escape') {
-    e.preventDefault()
-    closeSeekPopover()
-  }
-}
-
-function onDocClick(e: MouseEvent) {
-  if (!seekPopoverOpen.value) return
-  if (seekRoot.value && !seekRoot.value.contains(e.target as Node)) {
-    closeSeekPopover()
-  }
-}
-onMounted(() => document.addEventListener('mousedown', onDocClick))
-onBeforeUnmount(() => document.removeEventListener('mousedown', onDocClick))
-
 watch(
   () => props.itemId,
   () => {
@@ -494,61 +366,49 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="video-controls">
-    <div class="controls-main">
-
-      <div class="control-group" v-if="versions.length > 1">
-        <label for="version-select">{{ t('library.version') }}</label>
-        <select id="version-select" v-model="selectedVersion" @change="onVersionChange">
-          <option v-for="version in versions" :key="version.id" :value="version.id">{{ version.name }}</option>
-        </select>
-      </div>
-      <div class="control-group" v-if="qualityOptions.length">
-        <label for="quality-select">{{ t('library.quality') }}</label>
-        <select id="quality-select" v-model="selectedQuality" @change="onQualityChange">
-          <option v-for="option in qualityOptions" :key="option.id" :value="option.id">
-            {{ qualityLabel(option) }}
-          </option>
-        </select>
-      </div>
-      <div class="control-group" v-if="audioTracks.length">
-        <label for="audio-select">{{ t('library.audio') }}</label>
-        <select id="audio-select" v-model="selectedAudio" @change="onAudioChange">
-          <option v-for="track in audioTracks" :key="track.index" :value="track.index">
-            {{ formatAudioLabel(track) }}
-          </option>
-        </select>
-      </div>
-      <div class="control-group" v-if="subtitleTracks.length">
-        <label for="subtitle-select">{{ t('library.subtitles') }}</label>
-        <select id="subtitle-select" v-model="selectedSubtitle" @change="onSubtitleChange">
-          <option :value="-1">{{ t('library.none') }}</option>
-          <option v-for="track in subtitleTracks" :key="track.index" :value="track.index">
-            {{ formatSubtitleLabel(track) }}
-          </option>
-        </select>
-      </div>
+  <div class="video-settings">
+    <div v-if="versions.length > 1" class="setting-row">
+      <label class="setting-label" for="version-select">{{ t('library.version') }}</label>
+      <select id="version-select" v-model="selectedVersion" class="setting-select" @change="onVersionChange">
+        <option v-for="version in versions" :key="version.id" :value="version.id">{{ version.name }}</option>
+      </select>
     </div>
 
-    <div class="controls-side">
+    <div v-if="qualityOptions.length" class="setting-row">
+      <label class="setting-label" for="quality-select">{{ t('library.quality') }}</label>
+      <select id="quality-select" v-model="selectedQuality" class="setting-select" @change="onQualityChange">
+        <option v-for="option in qualityOptions" :key="option.id" :value="option.id">
+          {{ qualityLabel(option) }}
+        </option>
+      </select>
+    </div>
+
+    <div v-if="audioTracks.length" class="setting-row">
+      <label class="setting-label" for="audio-select">{{ t('library.audio') }}</label>
+      <select id="audio-select" v-model="selectedAudio" class="setting-select" @change="onAudioChange">
+        <option v-for="track in audioTracks" :key="track.index" :value="track.index">
+          {{ formatAudioLabel(track) }}
+        </option>
+      </select>
+    </div>
+
+    <div v-if="subtitleTracks.length" class="setting-row">
+      <label class="setting-label" for="subtitle-select">{{ t('library.subtitles') }}</label>
+      <select id="subtitle-select" v-model="selectedSubtitle" class="setting-select" @change="onSubtitleChange">
+        <option :value="-1">{{ t('library.none') }}</option>
+        <option v-for="track in subtitleTracks" :key="track.index" :value="track.index">
+          {{ formatSubtitleLabel(track) }}
+        </option>
+      </select>
+    </div>
+
+    <div class="setting-actions">
       <button v-if="bingeVisible && bingeAvailable" class="binge-btn" :class="{ active: bingeActive }"
         :title="bingeActive ? t('library.binge_watch_on_auto_advance_enabled_click_to_turn_off') : t('library.binge_watch_off_click_to_auto_play_the_next_episode_when_this_one_ends')"
         @click="emit('toggle-binge')">
         <span class="binge-dot" />
         {{ t(bingeActive ? 'library.binge_on' : 'library.binge_off') }}
       </button>
-
-      <div class="jump-group" ref="seekRoot">
-        <div v-if="seekPopoverOpen" class="seek-popover" role="dialog" :aria-label="t('library.jump_to_timestamp')">
-          <input ref="seekInputEl" v-model="seekInput" type="text" inputmode="numeric"
-            :placeholder="t('library.1_04_07_or_10407')" class="seek-input" @keydown="onSeekKey" />
-          <div class="seek-preview" v-if="seekPreview">→ {{ seekPreview }}</div>
-          <div class="seek-actions">
-            <button class="seek-go" :disabled="!seekValid" @click="commitSeek">{{ t('library.go') }}</button>
-            <button class="seek-cancel" @click="closeSeekPopover">{{ t('library.cancel') }}</button>
-          </div>
-        </div>
-      </div>
 
       <button v-show="showIntroButton" class="skip-intro-btn" @click="onSkipIntro">
         {{ t('library.skip_intro') }}
@@ -558,61 +418,42 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.video-controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 0.75rem 1rem;
-  padding: 0.75rem;
-  background: rgba(11, 14, 28, 0.55);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--border-subtle);
-  border-top: none;
-}
-
-.controls-main {
-  display: flex;
-  align-items: end;
-  gap: 0.75rem 1rem;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.controls-side {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-
-.control-group {
+.video-settings {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 0.35rem;
-  min-width: 140px;
-  flex: 1 1 160px;
+  gap: 10px;
+  min-width: 0;
 }
 
-.control-group label {
-  font-size: 0.8rem;
-  color: var(--text-primary);
-  white-space: nowrap;
+.setting-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
 }
 
-/* Local overrides for the in-strip selects: tighter than the global
-   12px because the strip is dense, but the focus ring + colour palette
-   inherit from base.css. */
-.control-group select {
+.setting-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+.setting-select {
   width: 100%;
   min-width: 0;
   padding: 8px 28px 8px 10px;
   font-size: 12px;
   border-radius: 8px;
   background-position: right 6px center;
+}
+
+.setting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
 }
 
 .jump-group {
@@ -668,159 +509,6 @@ onMounted(() => {
   box-shadow: 0 0 6px var(--color-accent-cyan, #00e0ff);
 }
 
-/* The static "Jump/Seek" label became a clickable chip that opens
-   the timestamp-entry popover. Same colour family as the static
-   label was -- no harsh accent until hovered / open -- so users
-   who don't know it's interactive still read it as a section heading. */
-.jump-label-btn {
-  font-size: 12px;
-  color: var(--text-secondary);
-  background: transparent;
-  border: 1px solid transparent;
-  white-space: nowrap;
-  padding: 4px 8px;
-  border-radius: 8px;
-  font-family: var(--font-sans);
-  cursor: pointer;
-  transition: color var(--transition-fast), border-color var(--transition-fast), background var(--transition-fast);
-}
-
-.jump-label-btn:hover,
-.jump-label-btn.open {
-  color: var(--text-primary);
-  border-color: var(--border-subtle);
-  background: var(--bg-surface);
-}
-
-.jump-label-btn.open {
-  border-color: var(--color-accent-cyan, #00e0ff);
-}
-
-/* Popover floats just above the jump-group so the host can type
-   without losing context. Surface-bg + subtle border match the other
-   chip dropdowns; cyan accent on the active state marks "this is
-   intercepting your input now". */
-.seek-popover {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  right: 0;
-  width: min(320px, calc(100vw - 2rem));
-  max-width: calc(100vw - 2rem);
-  background: var(--bg-secondary, #181820);
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
-  padding: 12px 14px;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(0, 224, 255, 0.1) inset;
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.seek-input {
-  width: 100%;
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 13px;
-  font-family: 'Monaco', 'Consolas', monospace;
-  font-variant-numeric: tabular-nums;
-  outline: none;
-  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
-}
-
-.seek-input:focus {
-  border-color: var(--color-accent-cyan, #00e0ff);
-  box-shadow: 0 0 0 2px rgba(0, 224, 255, 0.2);
-}
-
-.seek-preview {
-  font-size: 12px;
-  color: var(--color-accent-cyan, #00e0ff);
-  font-family: 'Monaco', 'Consolas', monospace;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.02em;
-}
-
-.seek-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.seek-go,
-.seek-cancel {
-  flex: 1;
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  font-family: var(--font-sans);
-  cursor: pointer;
-  border: 1px solid var(--border-subtle);
-  transition: background var(--transition-fast), border-color var(--transition-fast), filter var(--transition-fast);
-}
-
-.seek-go {
-  background: linear-gradient(90deg, rgba(0, 224, 255, 0.22), rgba(255, 62, 214, 0.22));
-  color: var(--text-primary);
-  border-color: rgba(0, 224, 255, 0.55);
-}
-
-.seek-go:hover:not(:disabled) {
-  filter: brightness(1.1);
-}
-
-.seek-go:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  filter: none;
-}
-
-.seek-cancel {
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-}
-
-.seek-cancel:hover {
-  color: var(--text-primary);
-  border-color: var(--border-hover);
-}
-
-/* Jump pills: match the .btn-small chip language with tabular numerals
-   so -10s / +10s / -30s / +30s line up vertically. */
-.jump-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 5px 10px;
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  font-family: var(--font-sans);
-  line-height: 1.2;
-  cursor: pointer;
-  transition: background var(--transition-fast), border-color var(--transition-fast);
-}
-
-.jump-btn:hover {
-  background: var(--bg-surface-hover);
-  border-color: var(--border-hover);
-}
-
-.jump-btn:active {
-  transform: translateY(1px);
-}
-
-/* Skip Intro is a one-shot CTA when the intro window is active, so it
-   gets the same solid-cyan treatment as .btn-primary with a subtle
-   glow. Slightly taller than the chip rows to read as "primary". */
 .skip-intro-btn {
   padding: 6px 14px;
   background: var(--accent-primary);
@@ -838,31 +526,5 @@ onMounted(() => {
 .skip-intro-btn:hover {
   background: #67e8f9;
   box-shadow: 0 0 18px var(--accent-primary-glow);
-}
-
-@media (max-width: 1100px) {
-  .video-controls {
-    grid-template-columns: 1fr;
-  }
-
-  .controls-side {
-    justify-content: flex-start;
-  }
-}
-
-@media (max-width: 720px) {
-  .control-group {
-    flex: 1 1 100%;
-    min-width: 0;
-  }
-
-  .jump-group {
-    width: 100%;
-  }
-
-  .seek-popover {
-    right: auto;
-    left: 0;
-  }
 }
 </style>

@@ -2,6 +2,7 @@
   "hidden_from_active_parties_anyone_with_the_code_can": "In „Aktive Partys“ verborgen. Mit dem Code kann trotzdem jeder beitreten. Klicken zum Anzeigen.",
   "your_host_session_is_being_restored_the_library_will": "Deine Gastgeber-Sitzung wird wiederhergestellt. Die Bibliothek öffnet sich wieder, sobald du verbunden bist.",
   "browse_the_library_and_select_a_video_to_start": "Durchsuche die Bibliothek und wähle ein Video, um gemeinsam zu schauen",
+  "waiting_for_host_to_choose_a_video": "Warte, bis der Gastgeber ein Video auswählt.",
   "taking_longer_than_expected_media_server_is_still_working": "Dauert länger als erwartet. Der Medienserver arbeitet noch…",
   "hidden_from_active_parties_only_the_host_can_change": "In „Aktive Partys“ verborgen. Nur der Gastgeber kann das ändern.",
   "listed_in_active_parties_only_the_host_can_change": "In „Aktive Partys“ sichtbar. Nur der Gastgeber kann das ändern.",
@@ -93,7 +94,7 @@
   "locked_login": "Eine Anmeldung bei {provider} ist nötig, bevor jemand die Bibliothek durchsuchen kann. Jedes Party-Mitglied kann das übernehmen.",
   "failed_users": "{names} konnte dieses Video nicht laden. | {names} konnten dieses Video nicht laden.",
   "you": "(du)",
-  "host_description": "Jedes Party-Mitglied kann sich mit gültigen {provider}-Zugangsdaten anmelden. Die Bibliothek des Gastgebers wird dann für alle im Raum durchsuchbar.",
+  "host_description": "Jedes Party-Mitglied kann sich mit gültigen {provider}-Zugangsdaten anmelden. Dieses Mitglied wird Gastgeber und wählt aus, was der Raum schaut.",
   "playback_started": "{name} hat die Wiedergabe gestartet",
   "playback_resumed": "{name} hat die Wiedergabe fortgesetzt",
   "playback_paused": "{name} hat die Wiedergabe pausiert",
@@ -131,5 +132,6 @@
   "player_buffering": "Puffern…",
   "player_now_playing": "Läuft gerade",
   "player_back_10_seconds": "10 Sekunden zurück",
-  "player_forward_10_seconds": "10 Sekunden vor"
+  "player_forward_10_seconds": "10 Sekunden vor",
+  "player_settings": "Einstellungen"
 }

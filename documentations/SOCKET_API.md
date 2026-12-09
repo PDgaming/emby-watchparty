@@ -136,7 +136,6 @@ Every application event requires `party_id`. Optional means optional in the vali
 | `set_party_hidden` | `party_id`, `hidden` | None |
 | `stop_video` | `party_id` | None |
 | `stream_ready` | `party_id` | None |
-| `toggle_library` | `party_id`, `show` | None |
 | `update_avatar` | `party_id` | `avatar_uuid` |
 | `video_ended` | `party_id` | None |
 
@@ -303,14 +302,6 @@ socket.emit('chat_message', { party_id: 'K7N2F', message: 'Ready to watch', requ
 
 The server looks up the sender's name/avatar and broadcasts accepted messages including the sender. Messages are truncated to 2048 characters. `request_id` is optional correlation for a rate-limit refusal; it is not echoed in the accepted chat broadcast.
 
-### `toggle_library`
-
-```js
-socket.emit('toggle_library', { party_id: 'K7N2F', show: true })
-```
-
-Host-only room-wide library visibility. Non-hosts are ignored. The resulting broadcast is `toggle_library { show }`. This differs from a viewer opening or dismissing their own local library UI.
-
 ### `set_binge_watch_active`
 
 ```js
@@ -370,7 +361,6 @@ Required/optional below means model requirements. Optional fields may also be nu
 | `seek` | `time` | `auto_binge`, `playing`, `username`, `wait_for_ready` |
 | `streams_changed` | `video`, `current_time`, `was_playing` | None |
 | `sync_state` | `playback_state` | `binge_watch`, `current_video`, `hidden`, `pending_auto_advance`, `pending_video_selection`, `users` |
-| `toggle_library` | `show` | None |
 | `user_joined` | None | `members`, `rejoin`, `username`, `users` |
 | `user_left` | None | `members`, `rejoin`, `username`, `users` |
 | `video_ended` | `party_id`, `timestamp` | None |

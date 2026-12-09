@@ -134,6 +134,42 @@ def test_every_catalog_route_requires_an_unlocked_party() -> None:
     assert not unguarded, f"v2 routes reachable without a party session: {unguarded}"
 
 
+def test_a_guest_cannot_browse_the_catalog(live_watchparty) -> None:
+    """Only the host browses the library. Guests are watch-only.
+
+    The browse/search/details routes used to accept any joined member; a
+    guest could open the panel with their party cookie and drive the host's
+    Emby account. Reproduce that from a second client, not by reading the
+    route table, so a guard dropped from one endpoint shows up here.
+    """
+    host = httpx.Client(base_url=live_watchparty.url)
+    party_id = host.post("/api/party/create", json={}).json()["party_id"]
+    host.post(
+        f"/api/party/{party_id}/join",
+        json={"client_id": "browse-host", "display_name": "Host"},
+    ).raise_for_status()
+    host.post(
+        "/api/v2/auth/login", json={"username": "Host", "password": "password"}
+    ).raise_for_status()
+
+    guest = httpx.Client(base_url=live_watchparty.url)
+    guest.post(
+        f"/api/party/{party_id}/join",
+        json={"client_id": "browse-guest", "display_name": "Guest"},
+    ).raise_for_status()
+    try:
+        assert guest.get("/api/v2/libraries").status_code == 403
+        assert guest.post("/api/v2/items/query", json={}).status_code == 403
+        assert guest.get("/api/v2/items/search", params={"q": "movie"}).status_code == 403
+        assert guest.get("/api/v2/items/movie-1").status_code == 403
+        # The same session still works for the host, so this is a role gate
+        # and not a broken party.
+        assert host.get("/api/v2/libraries").status_code == 200
+    finally:
+        guest.close()
+        host.close()
+
+
 def test_artwork_proxy_returns_bytes_and_cannot_forge_an_upstream_query(live_watchparty) -> None:
     """The artwork proxy had no executable coverage at all.
 

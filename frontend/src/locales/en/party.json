@@ -2,6 +2,7 @@
   "hidden_from_active_parties_anyone_with_the_code_can": "Hidden from Active Parties. Anyone with the code can still join. Click to list it.",
   "your_host_session_is_being_restored_the_library_will": "Your host session is being restored. The library will reopen when you reconnect.",
   "browse_the_library_and_select_a_video_to_start": "Browse the library and select a video to start watching together",
+  "waiting_for_host_to_choose_a_video": "Waiting for the host to choose a video.",
   "taking_longer_than_expected_media_server_is_still_working": "Taking longer than expected. Media server is still working…",
   "hidden_from_active_parties_only_the_host_can_change": "Hidden from Active Parties. Only the host can change this.",
   "listed_in_active_parties_only_the_host_can_change": "Listed in Active Parties. Only the host can change this.",
@@ -93,7 +94,7 @@
   "locked_login": "A {provider} login is needed before anyone can browse the library. Any party member can do it.",
   "failed_users": "{names} could not load this video.",
   "you": "(you)",
-  "host_description": "Any party member can log in with valid {provider} credentials. The host's library becomes browsable for everyone in the room.",
+  "host_description": "Any party member can log in with valid {provider} credentials. That member becomes the host and chooses what the room watches.",
   "playback_started": "{name} started playback",
   "playback_resumed": "{name} resumed playback",
   "playback_paused": "{name} paused playback",
@@ -131,5 +132,6 @@
   "player_buffering": "Buffering…",
   "player_now_playing": "Now playing",
   "player_back_10_seconds": "Back 10 seconds",
-  "player_forward_10_seconds": "Forward 10 seconds"
+  "player_forward_10_seconds": "Forward 10 seconds",
+  "player_settings": "Settings"
 }
