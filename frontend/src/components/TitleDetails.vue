@@ -564,7 +564,7 @@ onUnmounted(() => {
 .title-details button {
   padding: .5rem .8rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 9px;
+  border-radius: 5px;
   background: var(--bg-surface);
   color: var(--text-primary);
   font: 600 .8rem var(--font-sans);
@@ -596,7 +596,7 @@ onUnmounted(() => {
   grid-template-columns: minmax(9rem, 15rem) 1fr;
   gap: 1.5rem;
   padding: 1.5rem;
-  border-radius: 12px;
+  border-radius: 5px;
   background-size: cover;
   background-position: center;
   background-color: var(--bg-surface);
@@ -689,7 +689,6 @@ onUnmounted(() => {
   background: rgba(18, 20, 28, .88);
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, .18));
   color: var(--text-primary, #f2f4f8);
-  backdrop-filter: blur(3px);
 }
 
 .detail-hero button:hover:not(:disabled) {
@@ -703,7 +702,6 @@ onUnmounted(() => {
 /* The primary action keeps its accent fill, which is already opaque. */
 .detail-hero .play-title,
 .detail-hero .start-playback {
-  backdrop-filter: none;
 }
 
 .detail-hero select,
@@ -715,7 +713,7 @@ onUnmounted(() => {
 
 .detail-poster {
   width: 100%;
-  border-radius: 8px;
+  border-radius: 5px;
 }
 
 .facts,
@@ -818,7 +816,7 @@ onUnmounted(() => {
   box-sizing: border-box;
   padding: 0 .75rem;
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, .18));
-  border-radius: 8px;
+  border-radius: 5px;
   background: rgba(18, 20, 28, .9);
   color: var(--text-primary);
   font-size: .85rem;
@@ -829,7 +827,7 @@ onUnmounted(() => {
 
 .binge-toggle:hover,
 .binge-toggle:focus-within {
-  border-color: var(--accent-primary, #00e0ff);
+  border-color: var(--accent-primary, #7b9fd4);
 }
 
 /* One row for both control groups. Two stacked sections with their own
@@ -900,8 +898,8 @@ onUnmounted(() => {
 }
 
 .section-btn.active {
-  border-color: var(--color-accent-cyan, #00e0ff);
-  box-shadow: 0 0 0 2px rgba(0, 224, 255, .2);
+  border-color: var(--color-accent-cyan, #7b9fd4);
+  box-shadow: 0 0 0 2px rgba(123, 159, 212, .2);
 }
 
 .section-popover {
@@ -921,10 +919,10 @@ onUnmounted(() => {
   overflow-y: auto;
   background: var(--bg-secondary, #181820);
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: 5px;
   padding: .75rem .9rem .9rem;
   box-shadow: 0 18px 42px rgba(0, 0, 0, .6),
-    0 0 0 1px rgba(0, 224, 255, .1) inset;
+    0 0 0 1px rgba(123, 159, 212, .1) inset;
 }
 
 .section-popover-head {
@@ -985,7 +983,7 @@ onUnmounted(() => {
   border: none;
   color: var(--text-primary);
   padding: .35rem .4rem;
-  border-radius: 8px;
+  border-radius: 5px;
   cursor: pointer;
   font: inherit;
 }

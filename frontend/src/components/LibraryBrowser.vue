@@ -1070,7 +1070,7 @@ onUnmounted(() => {
   background: var(--bg-surface);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
-  border-radius: 9px;
+  border-radius: 5px;
   font-size: 13px;
   font-weight: 500;
   font-family: var(--font-sans);
@@ -1179,8 +1179,8 @@ onUnmounted(() => {
   /* Subtle cyan-tinted border + faint glow on the active item so it
      reads immediately when the library opens over the playing video. */
   border-color: var(--border-accent);
-  background: linear-gradient(180deg, rgba(34, 211, 238, 0.06), transparent);
-  box-shadow: 0 0 0 1px var(--border-accent), 0 0 24px rgba(34, 211, 238, 0.08);
+  background: var(--accent-primary-dim);
+  box-shadow: 0 0 0 1px var(--border-accent);
 }
 
 .item-card-next {
@@ -1188,9 +1188,9 @@ onUnmounted(() => {
      at a glance what binge-watching is about to fire. Distinct hue
      from .item-card-live (cyan) so the two states never blur into
      each other when the library is open during the countdown. */
-  border-color: rgba(255, 62, 214, 0.55);
-  background: linear-gradient(180deg, rgba(255, 62, 214, 0.06), transparent);
-  box-shadow: 0 0 0 1px rgba(255, 62, 214, 0.55), 0 0 24px rgba(255, 62, 214, 0.1);
+  border-color: rgba(123, 159, 212, 0.55);
+  background: var(--accent-primary-dim);
+  box-shadow: 0 0 0 1px rgba(123, 159, 212, 0.55);
 }
 
 .item-poster {
@@ -1234,13 +1234,11 @@ onUnmounted(() => {
   gap: 5px;
   padding: 3px 8px 3px 7px;
   background: rgba(6, 7, 13, 0.7);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--border-accent);
   border-radius: var(--radius-full);
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.06em;
+
   color: var(--accent-primary);
   pointer-events: none;
 }
@@ -1256,7 +1254,7 @@ onUnmounted(() => {
   width: 1.5px;
   background: var(--accent-primary);
   border-radius: 1px;
-  animation: lib-eq 1s infinite ease-in-out;
+
 }
 
 .live-badge .eq i:nth-child(1) {
@@ -1301,14 +1299,12 @@ onUnmounted(() => {
   gap: 5px;
   padding: 3px 8px 3px 7px;
   background: rgba(6, 7, 13, 0.7);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 62, 214, 0.6);
+  border: 1px solid rgba(123, 159, 212, 0.6);
   border-radius: var(--radius-full);
   font-size: 10px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--color-accent-magenta, #ff3ed6);
+
+  color: var(--color-accent-magenta, #7b9fd4);
   pointer-events: none;
 }
 
@@ -1335,7 +1331,7 @@ onUnmounted(() => {
 
 .poster-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #00e0ff, #ff3ed6);
+  background: #7b9fd4;
   transition: width 300ms ease-out;
 }
 
@@ -1371,8 +1367,8 @@ onUnmounted(() => {
 .item-type {
   font-size: 0.7rem;
   color: var(--accent-primary);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+
+
 }
 
 /* "Played: 1h 2m (41%) of 2h 34m" -- sits on its own line under the
@@ -1383,7 +1379,7 @@ onUnmounted(() => {
   display: block;
   margin-top: 2px;
   font-size: 0.72rem;
-  color: var(--color-accent-cyan, #00e0ff);
+  color: var(--color-accent-cyan, #7b9fd4);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
 }
@@ -1540,12 +1536,10 @@ onUnmounted(() => {
 }
 
 .library-home .no-poster {
-  background:
-    radial-gradient(circle at 25% 15%, rgba(34, 211, 238, 0.14), transparent 45%),
-    linear-gradient(135deg, var(--bg-primary), var(--bg-secondary));
+  background: var(--bg-secondary);
   font-size: 0.9rem;
   font-weight: 700;
-  letter-spacing: 0.16em;
+
 }
 
 .library-home .item-info {

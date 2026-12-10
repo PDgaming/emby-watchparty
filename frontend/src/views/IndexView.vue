@@ -152,7 +152,7 @@ const canJoin = computed(() => partyCode.value.trim().replace(/[^a-zA-Z0-9]/g, '
 <template>
   <div class="page-shell flex flex-col items-center justify-center min-h-screen min-h-dvh gap-8">
     <div class="text-center max-w-[760px]">
-      <h1 class="text-[clamp(2rem,5vw,3.4rem)] tracking-[-0.04em] bg-[linear-gradient(135deg,var(--text-primary)_0%,var(--accent-primary)_100%)] bg-clip-text text-transparent">Emby Watch Party</h1>
+      <h1 class="text-[clamp(1.6rem,4vw,2.25rem)] font-semibold ">Emby Watch Party</h1>
       <p class="text-[clamp(1rem,2vw,1.15rem)] text-text-secondary mt-2">{{ t('interface.index.watch_together_wherever_you_are') }}</p>
     </div>
 
@@ -232,13 +232,13 @@ const canJoin = computed(() => partyCode.value.trim().replace(/[^a-zA-Z0-9]/g, '
           @keydown.space.prevent="joinListedParty(p.code)"
         >
           <div class="flex flex-col min-w-0 gap-[0.15rem]">
-            <span class="text-[0.7rem] uppercase tracking-[0.08em] text-accent-secondary">{{ p.playing ? t('interface.index.now_watching') : t('interface.index.in_lobby') }}</span>
+            <span class="text-[0.7rem] text-text-secondary">{{ p.playing ? t('interface.index.now_watching') : t('interface.index.in_lobby') }}</span>
             <span class="text-[0.95rem] font-semibold text-text-primary whitespace-nowrap overflow-hidden text-ellipsis" :title="p.playing ? (p.title || '') : t('interface.index.no_video_selected_yet')">{{ p.playing ? p.title : t('interface.index.no_video_selected_yet') }}</span>
           </div>
           <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end max-[760px]:justify-start">
             <span class="text-[0.85rem] text-text-secondary">{{ t('interface.index.people', { count: p.user_count }) }}</span>
-            <span v-if="p.locked" class="text-[0.7rem] uppercase tracking-[0.05em] text-text-muted border border-[var(--border-subtle)] rounded-[var(--radius-sm)] px-[0.4rem] py-[0.1rem]">{{ t('interface.index.locked') }}</span>
-            <span class="font-mono text-[0.85rem] tracking-[0.1em] text-accent">{{ p.code }}</span>
+            <span v-if="p.locked" class="text-[0.7rem] text-text-muted border border-[var(--border-subtle)] rounded-[var(--radius-sm)] px-[0.4rem] py-[0.1rem]">{{ t('interface.index.locked') }}</span>
+            <span class="font-mono text-[0.85rem] text-accent">{{ p.code }}</span>
           </div>
         </li>
       </ul>

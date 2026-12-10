@@ -90,20 +90,20 @@ function cancel() {
   background: var(--bg-secondary, #181820);
   color: var(--color-text, #e8e8e8);
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: 5px;
   padding: 18px 22px;
   min-width: 320px;
   max-width: 460px;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6),
-              0 0 0 1px rgba(0, 224, 255, 0.08) inset;
+              0 0 0 1px rgba(123, 159, 212, 0.08) inset;
   pointer-events: auto;
 }
 
 .label {
   font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--color-accent-cyan, #00e0ff);
+
+
+  color: var(--color-accent-cyan, #7b9fd4);
   margin-bottom: 4px;
 }
 
@@ -142,7 +142,7 @@ function cancel() {
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #00e0ff, #ff3ed6);
+  background: #7b9fd4;
   transition: width 200ms linear;
 }
 
@@ -155,7 +155,7 @@ function cancel() {
   background: rgba(255, 255, 255, 0.06);
   color: var(--color-text, #e8e8e8);
   border: 1px solid var(--border-subtle);
-  border-radius: 9px;
+  border-radius: 5px;
   padding: 7px 14px;
   font-size: 0.9rem;
   cursor: pointer;
@@ -164,6 +164,6 @@ function cancel() {
 
 .cancel:hover {
   background: rgba(255, 255, 255, 0.1);
-  border-color: var(--color-accent-magenta, #ff3ed6);
+  border-color: var(--color-accent-magenta, #7b9fd4);
 }
 </style>

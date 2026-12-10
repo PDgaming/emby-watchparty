@@ -9,20 +9,20 @@
 @import './base.css' layer(base);
 
 @theme {
-  --color-bg-deep: #06070d;
-  --color-bg-primary: #0b0e1c;
-  --color-bg-secondary: #10142a;
-  --color-accent: #22d3ee;
-  --color-accent-secondary: #f472b6;
-  --color-accent-violet: #a78bfa;
-  --color-accent-green: #34d399;
-  --color-accent-amber: #fbbf24;
-  --color-text-primary: #e6e9f5;
-  --color-text-secondary: #8a92ab;
-  --color-text-muted: #5a6280;
-  --color-danger: #ef4444;
+  --color-bg-deep: #101113;
+  --color-bg-primary: #151618;
+  --color-bg-secondary: #1a1c1f;
+  --color-accent: #7b9fd4;
+  --color-accent-secondary: #7b9fd4;
+  --color-accent-violet: #7b9fd4;
+  --color-accent-green: #5fa77a;
+  --color-accent-amber: #c9a45c;
+  --color-text-primary: #e6e6e3;
+  --color-text-secondary: #a0a3a8;
+  --color-text-muted: #70747a;
+  --color-danger: #d0605e;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }
 
 #app {

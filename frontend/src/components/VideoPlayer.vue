@@ -823,8 +823,6 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-full);
   background: rgba(6, 7, 13, 0.48);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.35);
 }
 
@@ -834,8 +832,8 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   height: 7px;
   border-radius: 50%;
   background: var(--accent-green);
-  box-shadow: 0 0 10px rgba(52, 211, 153, 0.75);
-  animation: now-pulse 2.4s ease-in-out infinite;
+  box-shadow: none;
+
 }
 
 .now-kicker {
@@ -843,8 +841,8 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   color: var(--accent-primary);
   font-size: 0.62rem;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+
+
   white-space: nowrap;
 }
 
@@ -871,12 +869,11 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   justify-content: center;
   border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 50%;
-  background: linear-gradient(135deg, rgba(34, 211, 238, 0.96), rgba(167, 139, 250, 0.9));
+  background: var(--accent-primary);
   color: var(--bg-deep);
   box-shadow:
-    0 0 0 8px rgba(34, 211, 238, 0.08),
-    0 18px 44px rgba(0, 0, 0, 0.5),
-    0 0 34px var(--accent-primary-glow);
+    0 0 0 8px rgba(123, 159, 212, 0.08),
+    0 18px 44px rgba(0, 0, 0, 0.5);
   cursor: pointer;
   transform: translate(-50%, -50%);
   transition: transform var(--transition-fast), box-shadow var(--transition-fast), filter var(--transition-fast);
@@ -886,9 +883,8 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   filter: brightness(1.06);
   transform: translate(-50%, -50%) scale(1.06);
   box-shadow:
-    0 0 0 10px rgba(34, 211, 238, 0.1),
-    0 22px 52px rgba(0, 0, 0, 0.55),
-    0 0 46px var(--accent-primary-glow);
+    0 0 0 10px rgba(123, 159, 212, 0.1),
+    0 22px 52px rgba(0, 0, 0, 0.55);
 }
 
 .center-play:active {
@@ -914,13 +910,11 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   background: rgba(6, 7, 13, 0.62);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   color: var(--text-secondary);
   font-size: 0.68rem;
   font-weight: 600;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
+
+
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -932,7 +926,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   border-top-color: var(--accent-primary);
   border-right-color: var(--accent-secondary);
   border-radius: 50%;
-  box-shadow: 0 0 18px var(--accent-primary-glow);
+  box-shadow: none;
   animation: player-spin 0.8s linear infinite;
 }
 
@@ -945,8 +939,6 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   z-index: 3;
   border: 1px solid var(--border-subtle);
   background: linear-gradient(180deg, rgba(16, 20, 42, 0.88) 0%, rgba(6, 7, 13, 0.94) 100%);
-  backdrop-filter: blur(20px) saturate(140%);
-  -webkit-backdrop-filter: blur(20px) saturate(140%);
   box-shadow:
     0 18px 50px rgba(0, 0, 0, 0.55),
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
@@ -1001,7 +993,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   border-radius: var(--radius-full);
   background-color: rgba(255, 255, 255, 0.14);
   background-image:
-    linear-gradient(90deg, var(--accent-primary), var(--accent-secondary)),
+    linear-gradient(90deg, var(--accent-primary), var(--accent-primary)),
     linear-gradient(90deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.26));
   background-repeat: no-repeat;
   background-size: var(--progress) 100%, var(--buffered) 100%;
@@ -1015,7 +1007,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   border: 2px solid var(--accent-primary);
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14), 0 0 12px var(--accent-primary-glow);
+  box-shadow: 0 0 0 3px rgba(123, 159, 212, 0.14);
   appearance: none;
   -webkit-appearance: none;
   transition: transform var(--transition-fast);
@@ -1036,7 +1028,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   border-radius: var(--radius-full);
   background-color: rgba(255, 255, 255, 0.14);
   background-image:
-    linear-gradient(90deg, var(--accent-primary), var(--accent-secondary)),
+    linear-gradient(90deg, var(--accent-primary), var(--accent-primary)),
     linear-gradient(90deg, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.26));
   background-repeat: no-repeat;
   background-size: var(--progress) 100%, var(--buffered) 100%;
@@ -1048,7 +1040,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   border: 2px solid var(--accent-primary);
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14), 0 0 12px var(--accent-primary-glow);
+  box-shadow: 0 0 0 3px rgba(123, 159, 212, 0.14);
 }
 
 .timeline-slider:focus-visible {
@@ -1090,13 +1082,13 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
 
 .play-toggle {
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent-primary), var(--accent-violet));
+  background: var(--accent-primary);
   color: var(--bg-deep);
 }
 
 .play-toggle:hover {
   border-color: transparent;
-  background: linear-gradient(135deg, #67e8f9, var(--accent-violet));
+  background: var(--accent-primary);
   color: var(--bg-deep);
   transform: scale(1.05);
 }
@@ -1155,9 +1147,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   padding: 10px 8px 9px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  background: linear-gradient(180deg, rgba(16, 20, 42, 0.97) 0%, rgba(6, 7, 13, 0.98) 100%);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: var(--bg-secondary);
   box-shadow:
     0 16px 36px rgba(0, 0, 0, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.05);
@@ -1183,7 +1173,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   font-size: 0.62rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
+
 }
 
 .volume-slider {
@@ -1204,7 +1194,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   height: 100%;
   border-radius: var(--radius-full);
   background-color: rgba(255, 255, 255, 0.16);
-  background-image: linear-gradient(0deg, var(--accent-primary), var(--accent-secondary));
+  background-image: linear-gradient(0deg, var(--accent-primary), var(--accent-primary));
   background-repeat: no-repeat;
   background-position: bottom center;
   background-size: 100% var(--volume);
@@ -1217,7 +1207,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   border: 0;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14), 0 0 8px var(--accent-primary-glow);
+  box-shadow: 0 0 0 3px rgba(123, 159, 212, 0.14);
   appearance: none;
   -webkit-appearance: none;
 }
@@ -1227,7 +1217,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   height: 100%;
   border-radius: var(--radius-full);
   background-color: rgba(255, 255, 255, 0.16);
-  background-image: linear-gradient(0deg, var(--accent-primary), var(--accent-secondary));
+  background-image: linear-gradient(0deg, var(--accent-primary), var(--accent-primary));
   background-repeat: no-repeat;
   background-position: bottom center;
   background-size: 100% var(--volume);
@@ -1239,7 +1229,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   border: 0;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14), 0 0 8px var(--accent-primary-glow);
+  box-shadow: 0 0 0 3px rgba(123, 159, 212, 0.14);
 }
 
 .volume-slider:focus-visible {
@@ -1265,10 +1255,10 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   padding: 12px;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
-  background: linear-gradient(180deg, rgba(16, 20, 42, 0.98) 0%, rgba(11, 14, 28, 0.98) 100%);
+  background: var(--bg-secondary);
   box-shadow:
     0 18px 40px rgba(0, 0, 0, 0.55),
-    inset 0 0 0 1px rgba(34, 211, 238, 0.08);
+    inset 0 0 0 1px rgba(123, 159, 212, 0.08);
 }
 
 .settings-section {
@@ -1281,8 +1271,8 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   color: var(--text-muted);
   font-size: 0.66rem;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+
+
 }
 
 .speed-options {
@@ -1294,7 +1284,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
 .speed-chip {
   padding: 5px 9px;
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: 5px;
   background: var(--bg-surface);
   color: var(--text-secondary);
   font-family: var(--font-sans);
@@ -1313,7 +1303,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
 
 .speed-chip.active {
   background: var(--accent-primary-dim);
-  border-color: rgba(34, 211, 238, 0.45);
+  border-color: rgba(123, 159, 212, 0.45);
   color: var(--accent-primary);
 }
 
@@ -1389,12 +1379,12 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
   0%,
   100% {
     opacity: 1;
-    box-shadow: 0 0 10px rgba(52, 211, 153, 0.75);
+    box-shadow: none;
   }
 
   50% {
     opacity: 0.55;
-    box-shadow: 0 0 4px rgba(52, 211, 153, 0.35);
+    box-shadow: none;
   }
 }
 
