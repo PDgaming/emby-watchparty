@@ -294,7 +294,7 @@ onBeforeUnmount(() => {
 .show-preview-video.is-playing { opacity: 1; }
 .show-preview-shade { position: absolute; inset: 0; z-index: 0; background: var(--detail-backdrop-shade, rgba(8, 9, 14, .75)); }
 .show-preview-controls { position: absolute; right: 12px; bottom: 12px; z-index: 2; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: calc(100% - 24px); pointer-events: auto; }
-.show-preview-controls button, .show-preview-loading { padding: 6px 9px; border: 1px solid var(--border-subtle); border-radius: 8px; background: rgba(8, 9, 14, .9); color: var(--text-primary); font: 500 12px var(--font-sans); }
+.show-preview-controls button, .show-preview-loading { padding: 6px 9px; border: 1px solid var(--border-subtle); border-radius: 5px; background: rgba(8, 9, 14, .9); color: var(--text-primary); font: 500 12px var(--font-sans); }
 .show-preview-controls button { cursor: pointer; }
 .show-preview-controls button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .show-preview-controls button:hover { border-color: var(--border-accent); }

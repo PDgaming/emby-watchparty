@@ -437,7 +437,7 @@ onMounted(() => {
   font-size: 0.68rem;
   font-weight: 600;
   color: var(--text-muted);
-  letter-spacing: 0.04em;
+
 }
 
 .setting-select {
@@ -445,7 +445,7 @@ onMounted(() => {
   min-width: 0;
   padding: 8px 28px 8px 10px;
   font-size: 12px;
-  border-radius: 8px;
+  border-radius: 5px;
   background-position: right 6px center;
 }
 
@@ -475,12 +475,12 @@ onMounted(() => {
   background: var(--bg-surface);
   color: var(--text-primary);
   border: 1px solid var(--border-subtle);
-  border-radius: 9px;
+  border-radius: 5px;
   font-size: 12px;
   font-weight: 600;
   font-family: var(--font-sans);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+
+
   cursor: pointer;
   transition: background var(--transition-fast), border-color var(--transition-fast);
   white-space: nowrap;
@@ -492,10 +492,10 @@ onMounted(() => {
 }
 
 .binge-btn.active {
-  background: linear-gradient(90deg, rgba(0, 224, 255, 0.18), rgba(255, 62, 214, 0.18));
-  border-color: rgba(0, 224, 255, 0.6);
+  background: var(--accent-primary-dim);
+  border-color: rgba(123, 159, 212, 0.6);
   color: var(--text-primary);
-  box-shadow: 0 0 12px rgba(0, 224, 255, 0.25);
+  box-shadow: none;
 }
 
 .binge-dot {
@@ -506,8 +506,8 @@ onMounted(() => {
 }
 
 .binge-btn.active .binge-dot {
-  background: var(--color-accent-cyan, #00e0ff);
-  box-shadow: 0 0 6px var(--color-accent-cyan, #00e0ff);
+  background: var(--color-accent-cyan, #7b9fd4);
+  box-shadow: none;
 }
 
 .skip-intro-btn {
@@ -515,17 +515,17 @@ onMounted(() => {
   background: var(--accent-primary);
   color: var(--bg-deep);
   border: none;
-  border-radius: 8px;
+  border-radius: 5px;
   font-size: 12px;
   font-weight: 600;
   font-family: var(--font-sans);
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(34, 211, 238, 0.25);
+  box-shadow: 0 2px 8px rgba(123, 159, 212, 0.25);
   transition: background var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .skip-intro-btn:hover {
-  background: #67e8f9;
-  box-shadow: 0 0 18px var(--accent-primary-glow);
+  background: #7b9fd4;
+  box-shadow: none;
 }
 </style>

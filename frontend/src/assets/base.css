@@ -1,76 +1,62 @@
 /*
- * Emby Watch Party 2.0 - "Midnight Premiere" Design System
- * Clean, cinematic dark theme with glass morphism
+ * Emby Watch Party - base styles
+ * Flat dark theme: neutral greys, one accent, hairline borders.
  */
 
-/* ─── Design Tokens ─── */
 :root {
-  /* Backgrounds. Slightly cooler/deeper than the previous teal era to
-     let the cyan-magenta-violet glow radials in body::before read as
-     atmospheric instead of dirty-on-teal. */
-  --bg-deep: #06070d;
-  --bg-primary: #0b0e1c;
-  --bg-secondary: #10142a;
-  --bg-surface: rgba(255, 255, 255, 0.04);
-  --bg-surface-hover: rgba(255, 255, 255, 0.07);
-  --bg-glass: rgba(11, 14, 28, 0.75);
+  --bg-deep: #101113;
+  --bg-primary: #151618;
+  --bg-secondary: #1a1c1f;
+  --bg-surface: #1f2124;
+  --bg-surface-hover: #26282c;
+  --bg-glass: #151618;
 
-  /* Accents. Cyan is THE primary, magenta is the active partner colour
-     (brand-mark gradient end, scrub bar end). Violet shows up in
-     send-button gradients and accent moments. Green is reserved for
-     "live" indicators (viewer dot, active EQ bars). Amber is reserved
-     for the "NOW PLAYING TOGETHER" stage badge. */
-  --accent-primary: #22d3ee;
-  --accent-primary-dim: rgba(34, 211, 238, 0.15);
-  --accent-primary-glow: rgba(34, 211, 238, 0.3);
-  --accent-secondary: #f472b6;
-  --accent-secondary-dim: rgba(244, 114, 182, 0.15);
-  --accent-violet: #a78bfa;
-  --accent-violet-dim: rgba(167, 139, 250, 0.15);
-  --accent-green: #34d399;
-  --accent-green-dim: rgba(52, 211, 153, 0.15);
-  --accent-amber: #fbbf24;
-  --accent-amber-dim: rgba(251, 191, 36, 0.15);
+  /* One accent. The other names stay defined so existing components
+     keep working, but they all resolve to the same colour or a status. */
+  --accent-primary: #7b9fd4;
+  --accent-primary-dim: rgba(123, 159, 212, 0.14);
+  --accent-primary-glow: transparent;
+  --accent-secondary: #7b9fd4;
+  --accent-secondary-dim: rgba(123, 159, 212, 0.14);
+  --accent-violet: #7b9fd4;
+  --accent-violet-dim: rgba(123, 159, 212, 0.14);
+  --accent-green: #5fa77a;
+  --accent-green-dim: rgba(95, 167, 122, 0.14);
+  --accent-amber: #c9a45c;
+  --accent-amber-dim: rgba(201, 164, 92, 0.14);
 
-  /* Text */
-  --text-primary: #e6e9f5;
-  --text-secondary: #8a92ab;
-  --text-muted: #5a6280;
+  --text-primary: #e6e6e3;
+  --text-secondary: #a0a3a8;
+  --text-muted: #70747a;
   --text-accent: var(--accent-primary);
 
-  /* Borders */
-  --border-subtle: rgba(255, 255, 255, 0.07);
-  --border-default: rgba(255, 255, 255, 0.12);
-  --border-hover: rgba(255, 255, 255, 0.2);
-  --border-accent: rgba(34, 211, 238, 0.3);
+  --border-subtle: #26282c;
+  --border-default: #32353a;
+  --border-hover: #454950;
+  --border-accent: rgba(123, 159, 212, 0.45);
 
-  /* Status */
-  --color-danger: #ef4444;
-  --color-danger-dim: rgba(239, 68, 68, 0.15);
-  --color-warning: #f59e0b;
-  --color-warning-dim: rgba(245, 158, 11, 0.15);
-  --color-success: #10b981;
-  --color-success-dim: rgba(16, 185, 129, 0.15);
-  --color-info: #3b82f6;
+  --color-danger: #d0605e;
+  --color-danger-dim: rgba(208, 96, 94, 0.14);
+  --color-warning: #c9a45c;
+  --color-warning-dim: rgba(201, 164, 92, 0.14);
+  --color-success: #5fa77a;
+  --color-success-dim: rgba(95, 167, 122, 0.14);
+  --color-info: #7b9fd4;
 
-  /* Shadows */
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.5);
-  --shadow-glow: 0 0 20px var(--accent-primary-glow);
+  --shadow-sm: none;
+  --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-glow: none;
 
-  /* Radii */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 8px;
   --radius-full: 9999px;
 
-  /* Transitions */
-  --transition-fast: 150ms ease;
-  --transition-normal: 250ms ease;
-  --transition-slow: 400ms ease;
+  --transition-fast: 100ms ease;
+  --transition-normal: 150ms ease;
+  --transition-slow: 200ms ease;
 
-  /* Spacing */
   --space-xs: 0.25rem;
   --space-sm: 0.5rem;
   --space-md: 1rem;
@@ -78,14 +64,12 @@
   --space-xl: 2rem;
   --space-2xl: 3rem;
 
-  /* Typography */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 
-  /* Legacy variable aliases for component compat */
   --cyber-primary: var(--accent-primary);
   --cyber-border: var(--border-default);
-  --cyber-gold: var(--accent-secondary);
+  --cyber-gold: var(--accent-primary);
 }
 
 /* ─── Reset & Base ─── */
@@ -118,34 +102,13 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   font-family: var(--font-sans);
-  /* Inter character variants and stylistic sets give the panel chrome
-     a slightly more geometric, less browser-y feel. cv02/cv11 swap the
-     digit and L shapes; ss01/ss03 enable rounded square brackets and
-     the alternate single-storey g. */
-  font-feature-settings: 'cv02', 'cv11', 'ss01', 'ss03';
-  letter-spacing: -0.01em;
   color: var(--text-primary);
   background: var(--bg-deep);
-  line-height: 1.6;
+  line-height: 1.5;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
-}
-
-/* Atmospheric glow. Three soft radials in cyan / magenta / violet anchor
-   the cyber palette as ambient lighting -- they sit behind everything via
-   the #app z-index:1 stack and never block interaction. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background:
-    radial-gradient(1200px 600px at 0% 0%, rgba(34, 211, 238, 0.08), transparent 60%),
-    radial-gradient(1000px 500px at 100% 100%, rgba(244, 114, 182, 0.06), transparent 60%),
-    radial-gradient(800px 400px at 50% 50%, rgba(167, 139, 250, 0.04), transparent 70%);
-  pointer-events: none;
-  z-index: 0;
 }
 
 #app {
@@ -212,9 +175,9 @@ h1, h2, h3, h4, h5, h6 {
   line-height: 1.3;
 }
 
-h1 { font-size: 2rem; letter-spacing: -0.02em; }
-h2 { font-size: 1.5rem; letter-spacing: -0.01em; }
-h3 { font-size: 1.15rem; }
+h1 { font-size: 1.75rem; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 1.05rem; }
 
 p { color: var(--text-secondary); }
 
@@ -225,21 +188,18 @@ a {
 }
 a:hover {
   color: var(--text-primary);
+  text-decoration: underline;
 }
 
 /* ─── Glass Panels ─── */
 .glass {
   background: var(--bg-glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }
 
 .glass-light {
   background: var(--bg-surface);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
 }
@@ -258,16 +218,12 @@ a:hover {
 }
 
 .card-interactive:hover {
-  border-color: var(--accent-primary);
-  box-shadow: var(--shadow-glow);
+  border-color: var(--border-hover);
+  background: var(--bg-surface);
   cursor: pointer;
 }
 
 /* ─── Buttons ─── */
-/* Chip-style baseline shared by every .btn variant: rounded 9px corners,
-   compact 7px/14px padding, 13px Inter, subtle border. Variants only
-   change colour. Matches the topbar's chip language so a .btn in any
-   view sits in the same surface stack as the header pills. */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -278,40 +234,40 @@ a:hover {
   font-weight: 500;
   font-family: var(--font-sans);
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: var(--radius-md);
   cursor: pointer;
-  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
   white-space: nowrap;
   user-select: none;
   line-height: 1.2;
 }
 
-.btn:active {
-  transform: translateY(1px);
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.btn:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 
 .btn-primary {
   background: var(--accent-primary);
-  color: var(--bg-deep);
+  color: #0e1013;
   font-weight: 600;
-  box-shadow: 0 2px 8px rgba(34, 211, 238, 0.25);
 }
-.btn-primary:hover {
-  background: #67e8f9;
-  box-shadow: 0 0 18px var(--accent-primary-glow);
+.btn-primary:hover:not(:disabled) {
+  background: #93b3e0;
 }
 
 .btn-secondary {
   background: var(--bg-surface);
   color: var(--text-primary);
-  border-color: var(--border-subtle);
+  border-color: var(--border-default);
 }
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
   background: var(--bg-surface-hover);
   border-color: var(--border-hover);
 }
@@ -319,38 +275,33 @@ a:hover {
 .btn-ghost {
   background: transparent;
   color: var(--text-secondary);
-  border-color: transparent;
 }
-.btn-ghost:hover {
+.btn-ghost:hover:not(:disabled) {
   color: var(--text-primary);
   background: var(--bg-surface);
 }
 
 .btn-danger {
-  background: rgba(244, 63, 94, 0.1);
-  color: #fb7185;
-  border-color: rgba(244, 63, 94, 0.2);
+  background: transparent;
+  color: var(--color-danger);
+  border-color: rgba(208, 96, 94, 0.4);
 }
-.btn-danger:hover {
-  background: rgba(244, 63, 94, 0.15);
-  border-color: rgba(244, 63, 94, 0.3);
+.btn-danger:hover:not(:disabled) {
+  background: var(--color-danger-dim);
 }
 
 .btn-warning {
-  background: var(--accent-amber-dim);
+  background: transparent;
   color: var(--accent-amber);
-  border-color: rgba(251, 191, 36, 0.25);
+  border-color: rgba(201, 164, 92, 0.4);
 }
-.btn-warning:hover {
-  background: rgba(251, 191, 36, 0.22);
-  border-color: rgba(251, 191, 36, 0.4);
+.btn-warning:hover:not(:disabled) {
+  background: var(--accent-amber-dim);
 }
 
 .btn-small {
-  padding: 5px 10px;
+  padding: 4px 10px;
   font-size: 12px;
-  border-radius: 8px;
-  gap: 5px;
 }
 
 /* ─── Inputs ─── */
@@ -361,18 +312,16 @@ textarea {
   font-family: var(--font-sans);
   font-size: 13px;
   color: var(--text-primary);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
   outline: none;
-  transition: border-color var(--transition-fast), background var(--transition-fast), box-shadow var(--transition-fast);
+  transition: border-color var(--transition-fast);
 }
 
 input:not([type="checkbox"]):not([type="radio"]):focus,
 textarea:focus {
-  border-color: rgba(34, 211, 238, 0.4);
-  background: var(--bg-surface-hover);
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.08);
+  border-color: var(--accent-primary);
 }
 
 input:not([type="checkbox"]):not([type="radio"])::placeholder,
@@ -387,12 +336,12 @@ select {
   color: var(--text-primary);
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   outline: none;
   cursor: pointer;
   transition: background var(--transition-fast), border-color var(--transition-fast);
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238a92ab' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23a0a3a8' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 8px center;
 }
@@ -403,8 +352,7 @@ select:hover {
 }
 
 select:focus {
-  border-color: rgba(34, 211, 238, 0.4);
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.08);
+  border-color: var(--accent-primary);
 }
 
 select option {
@@ -418,8 +366,8 @@ select option {
   align-items: center;
   padding: 0.15rem 0.55rem;
   font-size: 0.75rem;
-  font-weight: 600;
-  border-radius: var(--radius-full);
+  font-weight: 500;
+  border-radius: var(--radius-sm);
 }
 
 .badge-primary {

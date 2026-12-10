@@ -98,8 +98,6 @@ function confirm() {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   display: grid;
   place-items: center;
   z-index: 9000;
@@ -144,7 +142,7 @@ function confirm() {
   padding: 10px 14px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: 5px;
   cursor: pointer;
   transition: border-color var(--transition-fast), background var(--transition-fast);
   outline: none;

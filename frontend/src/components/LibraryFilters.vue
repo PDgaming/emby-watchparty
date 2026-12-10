@@ -422,7 +422,7 @@ function reset() {
   justify-self: start;
   padding: .45rem .75rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 9px;
+  border-radius: 5px;
   background: var(--bg-surface);
   color: var(--text-primary);
   font: 600 .8rem var(--font-sans);
@@ -433,7 +433,7 @@ function reset() {
 .filter-panel {
   padding: .75rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: 5px;
   background: var(--bg-surface);
 }
 .filter-section { display: grid; gap: .6rem; }
@@ -456,7 +456,7 @@ function reset() {
   gap: .5rem;
   padding: .25rem .35rem .25rem .75rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 9px;
+  border-radius: 5px;
   background: var(--bg-surface);
   font: 600 .8rem var(--font-sans);
 }
@@ -506,7 +506,7 @@ function reset() {
   width: min(22rem, 75vw);
   padding: .65rem;
   border: 1px solid var(--border-hover);
-  border-radius: 10px;
+  border-radius: 5px;
   background: var(--bg-secondary);
   box-shadow: 0 14px 32px rgba(0, 0, 0, .42);
 }
@@ -521,7 +521,7 @@ function reset() {
 .year-modes button, .year-actions button {
   min-height: 2.25rem;
   border: 1px solid var(--border-subtle);
-  border-radius: 7px;
+  border-radius: 5px;
   background: var(--bg-surface);
   color: var(--text-primary);
   cursor: pointer;

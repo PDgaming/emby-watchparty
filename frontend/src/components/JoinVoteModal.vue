@@ -47,7 +47,7 @@ function vote(choice: 'yes' | 'no') {
 
 <template>
   <div v-if="party.pendingVote && !party.pendingVote.isPending" class="fixed inset-0 bg-black/65 flex items-center justify-center z-[9000]">
-    <div class="bg-bg-secondary text-text-primary border border-[var(--border-subtle)] rounded-[10px] px-7 py-8 min-w-[360px] max-w-[480px] shadow-[0_16px_48px_rgba(0,0,0,0.6)]">
+    <div class="bg-bg-secondary text-text-primary border border-[var(--border-subtle)] rounded-[5px] px-7 py-8 min-w-[360px] max-w-[480px] shadow-[0_16px_48px_rgba(0,0,0,0.6)]">
       <h2 class="m-0 mb-2 text-[1.35rem]">{{ t('interface.join_vote.title', { username: party.pendingVote.lateJoinerUsername ?? '' }) }}</h2>
       <p class="m-0 mb-4 text-text-secondary text-[0.95rem]"> {{ t('interface.join_vote.accepting_will_restart_the_video_from_the_beginning_so_everyone_stays_in_sync') }} </p>
 
@@ -66,13 +66,13 @@ function vote(choice: 'yes' | 'no') {
         <li
           v-for="voter in party.pendingVote.eligibleVoters"
           :key="voter"
-          class="flex justify-between items-center px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] text-[0.9rem]"
+          class="flex justify-between items-center px-3 py-2 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[5px] text-[0.9rem]"
           :class="{ 'bg-[var(--bg-surface-hover)]': party.pendingVote.votes[voter] !== undefined }"
         >
           {{ voter }}
-          <span v-if="party.pendingVote.votes[voter] === 'yes'" class="text-[0.7rem] uppercase font-semibold px-[9px] py-0.5 rounded-full tracking-[0.04em] bg-[var(--accent-green-dim)] text-accent-green border border-[rgba(52,211,153,0.25)]">{{ t('interface.join_vote.yes') }}</span>
-          <span v-else-if="party.pendingVote.votes[voter] === 'no'" class="text-[0.7rem] uppercase font-semibold px-[9px] py-0.5 rounded-full tracking-[0.04em] bg-[rgba(244,63,94,0.12)] text-[#fb7185] border border-[rgba(244,63,94,0.25)]">{{ t('interface.join_vote.no') }}</span>
-          <span v-else class="text-[0.7rem] uppercase font-semibold px-[9px] py-0.5 rounded-full tracking-[0.04em] bg-[var(--bg-surface)] text-text-muted border border-[var(--border-subtle)]">{{ t('interface.join_vote.waiting') }}</span>
+          <span v-if="party.pendingVote.votes[voter] === 'yes'" class="text-[0.7rem] font-semibold px-[9px] py-0.5 rounded-full bg-[var(--accent-green-dim)] text-accent-green border border-[rgba(52,211,153,0.25)]">{{ t('interface.join_vote.yes') }}</span>
+          <span v-else-if="party.pendingVote.votes[voter] === 'no'" class="text-[0.7rem] font-semibold px-[9px] py-0.5 rounded-full bg-[rgba(244,63,94,0.12)] text-[#fb7185] border border-[rgba(244,63,94,0.25)]">{{ t('interface.join_vote.no') }}</span>
+          <span v-else class="text-[0.7rem] font-semibold px-[9px] py-0.5 rounded-full bg-[var(--bg-surface)] text-text-muted border border-[var(--border-subtle)]">{{ t('interface.join_vote.waiting') }}</span>
         </li>
       </ul>
     </div>

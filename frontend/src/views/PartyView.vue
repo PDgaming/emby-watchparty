@@ -1183,7 +1183,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
        waiting on the socket to confirm the join. Suppresses the name
        modal flash-of-stale-UI on every mount / refresh. -->
   <div v-if="!joined && awaitingAutoJoin"
-    class="modal-overlay fixed inset-0 flex items-center justify-center bg-black/75 backdrop-blur z-[1000]">
+    class="modal-overlay fixed inset-0 flex items-center justify-center bg-black/75 z-[1000]">
     <LanguageSelector class="join-language-selector absolute top-4 right-4" />
     <!-- A party that no longer exists is not a retryable failure. Retrying it
          can never succeed, so the old card left the viewer pressing a button
@@ -1200,7 +1200,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
         {{ t('party.return_in', { count: partyGoneCountdown }) }}
       </p>
       <button
-        class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[#67e8f9]"
+        class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[5px] cursor-pointer whitespace-nowrap transition hover:bg-[#7b9fd4]"
         type="button" @click="leaveForIndex">
         {{ t('party.go_now') }}
       </button>
@@ -1213,7 +1213,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
         :aria-label="t('party.your_name_optional')" :disabled="joining" type="text"
         class="mb-4 text-center w-full px-4 py-[10px] text-[13px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-text-primary outline-none transition" />
       <button
-        class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[#67e8f9] disabled:opacity-50 disabled:cursor-not-allowed"
+        class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[5px] cursor-pointer whitespace-nowrap transition hover:bg-[#7b9fd4] disabled:opacity-50 disabled:cursor-not-allowed"
         :disabled="joining || party.sessionRetrying || party.sessionRetryAfter > 0" @click="submitJoin">
         {{ joining || party.sessionRetrying
           ? t('party.retrying')
@@ -1232,7 +1232,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
   <!-- Username modal -->
   <div v-else-if="!joined"
-    class="modal-overlay fixed inset-0 flex items-center justify-center bg-black/75 backdrop-blur z-[1000]">
+    class="modal-overlay fixed inset-0 flex items-center justify-center bg-black/75 z-[1000]">
     <LanguageSelector class="join-language-selector absolute top-4 right-4" />
     <div
       class="bg-bg-secondary border border-[var(--border-subtle)] rounded-[var(--radius-lg)] p-8 text-center max-w-[400px] w-[90%] shadow-[var(--shadow-lg)]">
@@ -1243,7 +1243,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
         @keypress.enter="submitJoin" :placeholder="t('party.your_name_optional')" type="text" autofocus
         class="mb-4 text-center w-full px-4 py-[10px] text-[13px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[var(--radius-md)] text-text-primary outline-none transition disabled:opacity-50 disabled:cursor-not-allowed" />
       <button
-        class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[#67e8f9] disabled:opacity-50 disabled:cursor-not-allowed"
+        class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[5px] cursor-pointer whitespace-nowrap transition hover:bg-[#7b9fd4] disabled:opacity-50 disabled:cursor-not-allowed"
         :disabled="joining || party.sessionRetrying || party.sessionRetryAfter > 0" @click="submitJoin">
         {{ joining || party.sessionRetrying
           ? t('party.retrying')
@@ -1317,7 +1317,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
       </button>
     </div>
     <header
-      class="flex items-center gap-4 p-1 bg-(--bg-glass) justify-between backdrop-blur-md border-b border-[var(--border-subtle)] z-10 min-w-0">
+      class="flex items-center gap-4 p-1 bg-(--bg-glass) justify-between border-b border-[var(--border-subtle)] z-10 min-w-0">
       <div class="flex items-center flex-start gap-3.5 min-w-0">
         <button v-if="versionInfo.version"
           class="inline-flex items-center gap-2.5 p-0 border-0 bg-transparent text-inherit cursor-pointer min-w-0"
@@ -1328,11 +1328,11 @@ async function submitBecomeHost(payload: { username: string; password: string })
         </button>
         <div class="flex items-center gap-2.5 min-w-0">
           <button
-            class="relative inline-flex items-center gap-2 px-2.5 py-1.5 text-[12px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition"
+            class="relative inline-flex items-center gap-2 px-2.5 py-1.5 text-[12px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[5px] cursor-pointer whitespace-nowrap transition"
             :class="{ 'border-[rgba(52,211,153,0.4)]': copyState === 'copied', 'border-[rgba(244,63,94,0.4)]': copyState === 'failed' }"
             @click="copyPartyId" :title="COPY_MESSAGES[copyState]" :aria-label="t('party.copy_party_code')">
             <span class="text-text-muted font-medium">{{ t('party.code') }}</span>
-            <code class="font-mono text-[12px] font-semibold text-text-primary tracking-[0.06em]"
+            <code class="font-mono text-[12px] font-semibold text-text-primary"
               :class="{ 'text-accent-green': copyState === 'copied', 'text-[#fb7185]': copyState === 'failed' }">{{ route.params.id }}</code>
             <span class="inline-flex items-center justify-center text-text-muted ml-0.5 transition-colors"
               :class="{ 'text-accent-green': copyState === 'copied' }" aria-hidden="true">
@@ -1379,12 +1379,12 @@ async function submitBecomeHost(payload: { username: string; password: string })
             <span>{{ t('party.watching', { count: party.userCount }) }}</span>
           </div>
           <button @click="showMobileChat = !showMobileChat; showHeaderMenu = false"
-            class="inline-flex items-center gap-1.5 p-1.5 text-[13px] font-medium border rounded-[9px] cursor-pointer whitespace-nowrap transition"
-            :class="showMobileChat ? 'text-accent bg-[var(--accent-primary-dim)] border-[rgba(34,211,238,0.25)]' : 'text-text-primary bg-(--bg-surface) border-(--border-subtle)'">{{
+            class="inline-flex items-center gap-1.5 p-1.5 text-[13px] font-medium border rounded-[5px] cursor-pointer whitespace-nowrap transition"
+            :class="showMobileChat ? 'text-accent bg-[var(--accent-primary-dim)] border-[rgba(123, 159, 212,0.25)]' : 'text-text-primary bg-(--bg-surface) border-(--border-subtle)'">{{
               t('party.chat') }}</button>
           <button @click="libraryButtonAction(); showHeaderMenu = false"
-            class="inline-flex items-center gap-1.5 p-1.5 text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition"
-            :class="{ 'bg-[var(--accent-primary-dim)] text-accent border-[rgba(34,211,238,0.25)]': !(selectionPreparing || (auth.isHost && !auth.partyUnlocked)), 'opacity-55 cursor-not-allowed': selectionPreparing || (auth.isHost && !auth.partyUnlocked) }"
+            class="inline-flex items-center gap-1.5 p-1.5 text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[5px] cursor-pointer whitespace-nowrap transition"
+            :class="{ 'bg-[var(--accent-primary-dim)] text-accent border-[rgba(123, 159, 212,0.25)]': !(selectionPreparing || (auth.isHost && !auth.partyUnlocked)), 'opacity-55 cursor-not-allowed': selectionPreparing || (auth.isHost && !auth.partyUnlocked) }"
             :disabled="selectionPreparing || (auth.isHost && !auth.partyUnlocked)">
             <template v-if="selectionPreparing">{{ t('party.preparing_video') }}</template>
             <template v-else-if="auth.isHost && !auth.partyUnlocked">{{ t('party.restoring_host') }}</template>
@@ -1396,7 +1396,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
           <button v-if="auth.isHost && party.currentVideo && !pendingSelection"
             @click="stopVideo(); showHeaderMenu = false"
-            class="inline-flex items-center gap-1.5 p-1.5 text-[13px] font-medium text-text-primary bg-(--bg-surface) border border-(--border-subtle) rounded-[9px] cursor-pointer whitespace-nowrap transition">{{
+            class="inline-flex items-center gap-1.5 p-1.5 text-[13px] font-medium text-text-primary bg-(--bg-surface) border border-(--border-subtle) rounded-[5px] cursor-pointer whitespace-nowrap transition">{{
               t('party.stop_video') }}</button>
 
           <div class="inline-flex items-center gap-0.5 ml-1">
@@ -1437,7 +1437,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
             </button>
 
             <button @click="leaveParty(); showHeaderMenu = false"
-              class="inline-flex items-center gap-1.5 p-1.5 hover:bg-(--bg-surface) text-[13px] font-medium text-[#fb7185] bg-transparent border border-transparent rounded-[9px] cursor-pointer whitespace-nowrap transition"
+              class="inline-flex items-center gap-1.5 p-1.5 hover:bg-(--bg-surface) text-[13px] font-medium text-[#fb7185] bg-transparent border border-transparent rounded-[5px] cursor-pointer whitespace-nowrap transition"
               :title="t('party.leave_party')">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
                 stroke-linecap="round" stroke-linejoin="round">
@@ -1466,7 +1466,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
       :class="{ 'is-chat-resizing': resizingChat, 'chat-hidden': !showMobileChat }" :style="chatWidthStyle">
       <!-- Library panel -->
       <LibraryBrowser v-if="showLibrary" ref="libraryBrowser"
-        class="min-w-0 min-h-0 bg-[linear-gradient(180deg,rgba(11,14,28,0.6)_0%,rgba(6,7,13,0.6)_100%)] backdrop-blur-[20px] border-r border-[var(--border-subtle)] overflow-y-auto p-[var(--space-md)] [overflow-anchor:auto]"
+        class="min-w-0 min-h-0 bg-[var(--bg-primary)] border-r border-[var(--border-subtle)] overflow-y-auto p-[var(--space-md)] [overflow-anchor:auto]"
         @select-video="selectVideo" @navigation-change="libraryLocation = $event" />
 
       <div class="video-and-chat">
@@ -1479,20 +1479,20 @@ async function submitBecomeHost(payload: { username: string; password: string })
             :aria-live="pendingSelection.status === 'failed' ? 'assertive' : 'polite'">
             <img v-if="selectionBackdrop" class="absolute w-px h-px opacity-0 pointer-events-none"
               :src="selectionBackdrop" alt="" aria-hidden="true" @error="backdropFailed = true" />
-            <div class="absolute inset-0 -z-[1] backdrop-blur-[3px]"
+            <div class="absolute inset-0 -z-[1]"
               :style="{ background: 'linear-gradient(90deg, rgba(6, 7, 13, .98) 0%, rgba(6, 7, 13, .82) 48%, rgba(6, 7, 13, .45) 100%), linear-gradient(0deg, rgba(6, 7, 13, .9), transparent 55%)' }" />
             <div
               class="w-full max-w-[940px] grid items-center gap-[clamp(24px,5vw,64px)] p-[clamp(28px,6vw,80px)] [grid-template-columns:minmax(150px,250px)_minmax(0,1fr)] min-w-0">
               <img v-if="selectionPoster"
-                class="w-full aspect-[2/3] object-cover rounded-[14px] bg-white/[0.06] shadow-[0_24px_70px_rgba(0,0,0,.55)]"
+                class="w-full aspect-[2/3] object-cover rounded-[5px] bg-white/[0.06] shadow-[0_24px_70px_rgba(0,0,0,.55)]"
                 :src="selectionPoster" :alt="t('party.poster', { title: pendingSelection.title })"
                 @error="posterFailed = true" />
               <div v-else
-                class="w-full aspect-[2/3] object-cover rounded-[14px] bg-white/[0.06] shadow-[0_24px_70px_rgba(0,0,0,.55)]"
+                class="w-full aspect-[2/3] object-cover rounded-[5px] bg-white/[0.06] shadow-[0_24px_70px_rgba(0,0,0,.55)]"
                 aria-hidden="true" />
               <div class="video-selection-copy min-w-0">
                 <p v-if="pendingSelection.series_name"
-                  class="m-0 text-accent text-[0.85rem] font-bold tracking-[0.12em] uppercase">
+                  class="m-0 text-accent text-[0.85rem] font-bold">
                   {{ pendingSelection.series_name }}
                 </p>
                 <h2 class="mt-1 mb-3 text-text-primary leading-[1.02] text-[clamp(2rem,5vw,4.5rem)] text-balance">{{
@@ -1525,12 +1525,12 @@ async function submitBecomeHost(payload: { username: string; password: string })
                   </p>
                   <div v-if="isSelectionOwner" class="flex flex-wrap gap-3 mt-[22px]">
                     <button type="button"
-                      class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[#67e8f9]"
+                      class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[5px] cursor-pointer whitespace-nowrap transition hover:bg-[#7b9fd4]"
                       data-action="retry-selection" @click="party.retryVideoSelection()">
                       {{ t('party.retry') }}
                     </button>
                     <button type="button"
-                      class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[var(--bg-surface-hover)] border-[var(--border-hover)]"
+                      class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[5px] cursor-pointer whitespace-nowrap transition hover:bg-[var(--bg-surface-hover)] border-[var(--border-hover)]"
                       data-action="cancel-selection" @click="party.cancelVideoSelection()">
                       {{ t('party.back_to_library') }}
                     </button>
@@ -1540,7 +1540,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
                       {{ t('party.waiting_for_selection', { name: pendingSelection.selected_by_username }) }}
                     </p>
                     <button type="button"
-                      class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[var(--bg-surface-hover)] border-[var(--border-hover)]"
+                      class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[5px] cursor-pointer whitespace-nowrap transition hover:bg-[var(--bg-surface-hover)] border-[var(--border-hover)]"
                       data-action="dismiss-selection" @click="party.dismissVideoSelection()">
                       {{ t('party.dismiss') }}
                     </button>
@@ -1557,7 +1557,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
                 }}</p>
               <p v-else class="text-text-muted">{{ t('party.waiting_for_host_to_choose_a_video') }}</p>
               <button v-if="auth.isHost" @click="toggleLibrary"
-                class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[#67e8f9]">{{
+                class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[5px] cursor-pointer whitespace-nowrap transition hover:bg-[#7b9fd4]">{{
                   t('party.browse_library') }}</button>
             </template>
             <template v-else-if="auth.isHost">
@@ -1569,7 +1569,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
               <p class="text-text-muted">{{ t(auth.mediaServerName === 'Emby' ? 'party.locked_login_emby' :
                 'party.locked_login', { provider: auth.mediaServerName }) }}</p>
               <button @click="libraryButtonAction"
-                class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[#67e8f9]">{{
+                class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-bg-deep bg-accent border-0 rounded-[5px] cursor-pointer whitespace-nowrap transition hover:bg-[#7b9fd4]">{{
                   t('party.login_to_become_host') }}</button>
             </template>
           </div>
@@ -1668,7 +1668,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
             class="shrink-0 max-h-[40%] overflow-y-auto border-b border-[var(--border-subtle)] p-[var(--space-xs)_var(--space-md)] bg-[var(--bg-surface)]">
             <div class="flex">
               <button
-                class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition hover:bg-[var(--bg-surface-hover)] border-[var(--border-hover)] btn-ghost btn-small"
+                class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[5px] cursor-pointer whitespace-nowrap transition hover:bg-[var(--bg-surface-hover)] border-[var(--border-hover)] btn-ghost btn-small"
                 @click.stop="showAvatarModal = true">
                 {{ t('party.my_avatar') }}
               </button>
@@ -1723,11 +1723,11 @@ async function submitBecomeHost(payload: { username: string; password: string })
           <div
             class="chat-composer-wrap shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-[var(--space-sm)]">
             <div
-              class="chat-composer flex items-center gap-2 bg-[var(--bg-surface)] p-1.5 rounded-[12px] border border-[var(--border-subtle)] transition">
+              class="chat-composer flex items-center gap-2 bg-[var(--bg-surface)] p-1.5 rounded-[5px] border border-[var(--border-subtle)] transition">
               <input v-model="chatInput" @keypress.enter="sendChat" :placeholder="t('party.type_a_message')"
                 class="chat-composer-input flex-1 min-w-0 p-2 bg-transparent border-0 font-[family-name:var(--chat-font-family,var(--font-sans))] text-[length:var(--chat-font-size,14px)] text-text-primary outline-none" />
               <button @click="sendChat"
-                class="chat-send-btn rounded-[9px] grid p-2.5 bg-accent place-items-center text-[var(--bg-deep)] border-0 shrink-0 cursor-pointer transition hover:bg-[#67e8f9] disabled:opacity-45 disabled:cursor-not-allowed"
+                class="chat-send-btn rounded-[5px] grid p-2.5 bg-accent place-items-center text-[var(--bg-deep)] border-0 shrink-0 cursor-pointer transition hover:bg-[#7b9fd4] disabled:opacity-45 disabled:cursor-not-allowed"
                 :title="t('party.send')" :aria-label="t('party.send_message')" :disabled="chatRateLimitRetryAfter > 0">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"
                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1761,21 +1761,21 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
   <!-- Version Modal -->
   <div v-if="showVersionModal"
-    class="modal-overlay fixed inset-0 flex items-center justify-center bg-black/75 backdrop-blur z-[1000]"
+    class="modal-overlay fixed inset-0 flex items-center justify-center bg-black/75 z-[1000]"
     @click.self="showVersionModal = false">
     <div
-      class="max-w-[420px] w-[90%] p-[var(--space-xl)] text-center bg-[var(--bg-glass)] backdrop-blur-md border border-[var(--border-subtle)] rounded-[var(--radius-md)]">
+      class="max-w-[420px] w-[90%] p-[var(--space-xl)] text-center bg-[var(--bg-glass)] border border-[var(--border-subtle)] rounded-[var(--radius-md)]">
       <div class="flex justify-between items-center mb-[var(--space-md)]">
         <h2 class="m-0 text-[1.1rem]">Emby Watch Party</h2>
         <span class="text-accent">{{ t('party.by') }} <a href="https://github.com/oratorian" target="_blank"
             rel="noopener noreferrer">Oratorian</a></span>
         <button @click="showVersionModal = false"
-          class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-secondary border border-transparent rounded-[8px] cursor-pointer whitespace-nowrap transition hover:text-text-primary hover:bg-[var(--bg-surface)]">{{
+          class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-secondary border border-transparent rounded-[5px] cursor-pointer whitespace-nowrap transition hover:text-text-primary hover:bg-[var(--bg-surface)]">{{
             t('party.close') }}</button>
       </div>
       <div class="py-[var(--space-md)]">
         <div class="text-[2rem] font-bold font-mono">v{{ versionInfo.version }}</div>
-        <div class="text-accent-secondary text-[1rem] mt-[var(--space-xs)]">"{{ versionInfo.codename }}"</div>
+        <div class="text-text-secondary text-[1rem] mt-[var(--space-xs)]">"{{ versionInfo.codename }}"</div>
       </div>
       <div
         class="mt-[var(--space-md)] pt-[var(--space-md)] border-t border-[var(--border-subtle)] text-[0.85rem] flex justify-center gap-[var(--space-sm)] flex-wrap">
@@ -1834,7 +1834,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
         class="flex items-center justify-between p-[var(--space-md)_var(--space-lg)] border-b border-[var(--border-subtle)] flex-shrink-0">
         <h2 class="m-0">{{ t('party.admin_panel') }}</h2>
         <button type="button"
-          class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-secondary border border-transparent rounded-[8px] cursor-pointer whitespace-nowrap transition hover:text-text-primary hover:bg-[var(--bg-surface)] btn-small btn-ghost"
+          class="inline-flex items-center justify-center gap-6 px-7 py-[7px] text-[13px] font-medium text-text-secondary border border-transparent rounded-[5px] cursor-pointer whitespace-nowrap transition hover:text-text-primary hover:bg-[var(--bg-surface)] btn-small btn-ghost"
           :aria-label="t('party.close_admin_panel')" @click="showAdminModal = false">{{ t('party.close') }}</button>
       </div>
       <div class="p-[var(--space-lg)] overflow-y-auto flex-1">
@@ -1874,7 +1874,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
 
 .party-header {
-  @apply grid items-center gap-4 px-5 py-2.5 bg-[var(--bg-glass)] backdrop-blur-md border-b border-[var(--border-subtle)] z-10 min-w-0;
+  @apply grid items-center gap-4 px-5 py-2.5 bg-[var(--bg-glass)] border-b border-[var(--border-subtle)] z-10 min-w-0;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
 
@@ -1889,7 +1889,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 .brand-mark {
   @apply w-9 h-9 rounded-[11px] inline-flex items-center justify-center border border-white/[0.08] shrink-0 overflow-hidden;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15);
-  background: linear-gradient(140deg, rgba(34, 211, 238, 0.18) 0%, rgba(244, 114, 182, 0.18) 100%);
+  background: var(--bg-surface);
   transition: transform 150ms ease, box-shadow 150ms ease, color 150ms ease;
 }
 
@@ -1899,7 +1899,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
 .brand:hover .brand-mark {
   @apply -translate-y-px;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(34, 211, 238, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(123, 159, 212, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 .header-meta {
@@ -1907,7 +1907,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 }
 
 .party-pill {
-  @apply relative inline-flex items-center gap-2 px-2.5 py-1.5 text-[12px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition;
+  @apply relative inline-flex items-center gap-2 px-2.5 py-1.5 text-[12px] bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[5px] cursor-pointer whitespace-nowrap transition;
 }
 
 .party-pill:hover {
@@ -1919,7 +1919,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 }
 
 .party-pill-code {
-  @apply font-mono text-[12px] font-semibold text-text-primary tracking-[0.06em];
+  @apply font-mono text-[12px] font-semibold text-text-primary;
 }
 
 .party-pill-copy {
@@ -1971,7 +1971,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
 .av {
   @apply w-[26px] h-[26px] rounded-full border-2 border-bg-primary -ml-1.5 inline-flex items-center justify-center object-cover shrink-0 text-[10px] font-bold text-white;
-  background: linear-gradient(135deg, #22d3ee, #a78bfa);
+  background: var(--accent-primary);
 }
 
 .av:first-child {
@@ -1979,7 +1979,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 }
 
 .av-more {
-  background: linear-gradient(135deg, #f472b6, #a78bfa);
+  background: var(--accent-primary);
 }
 
 .header-actions {
@@ -1987,7 +1987,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 }
 
 .chip-btn {
-  @apply inline-flex items-center gap-1.5 px-3.5 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[9px] cursor-pointer whitespace-nowrap transition;
+  @apply inline-flex items-center gap-1.5 px-3.5 py-[7px] text-[13px] font-medium text-text-primary bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[5px] cursor-pointer whitespace-nowrap transition;
 }
 
 .chip-btn:hover {
@@ -2000,13 +2000,13 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
 .chip-btn-primary-action {
   @apply bg-[var(--accent-primary-dim)] text-accent;
-  border-color: rgba(34, 211, 238, 0.25);
+  border-color: rgba(123, 159, 212, 0.25);
 }
 
 .chip-btn-primary-action:hover:not(:disabled) {
-  background: rgba(34, 211, 238, 0.22);
-  border-color: rgba(34, 211, 238, 0.4);
-  box-shadow: 0 0 16px rgba(34, 211, 238, 0.15);
+  background: rgba(123, 159, 212, 0.22);
+  border-color: rgba(123, 159, 212, 0.4);
+  box-shadow: none;
 }
 
 .chip-btn-warn {
@@ -2035,7 +2035,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 }
 
 .btn-leave {
-  @apply inline-flex items-center gap-1.5 px-2.5 py-[7px] ml-1.5 text-[13px] font-medium text-[#fb7185] bg-transparent border border-transparent rounded-[9px] cursor-pointer whitespace-nowrap transition;
+  @apply inline-flex items-center gap-1.5 px-2.5 py-[7px] ml-1.5 text-[13px] font-medium text-[#fb7185] bg-transparent border border-transparent rounded-[5px] cursor-pointer whitespace-nowrap transition;
 }
 
 .btn-leave:hover {
@@ -2078,9 +2078,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 .library-panel {
   min-width: 0;
   min-height: 0;
-  background: linear-gradient(180deg, rgba(11, 14, 28, 0.6) 0%, rgba(6, 7, 13, 0.6) 100%);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: var(--bg-primary);
   border-right: 1px solid var(--border-subtle);
   overflow-y: auto;
   padding: var(--space-md);
@@ -2131,7 +2129,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 }
 
 .video-selection-shade {
-  @apply absolute inset-0 -z-[1] backdrop-blur-[3px];
+  @apply absolute inset-0 -z-[1];
   background: linear-gradient(90deg, rgba(6, 7, 13, .98) 0%, rgba(6, 7, 13, .82) 48%, rgba(6, 7, 13, .45) 100%), linear-gradient(0deg, rgba(6, 7, 13, .9), transparent 55%);
 }
 
@@ -2143,7 +2141,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 }
 
 .video-selection-poster {
-  @apply w-full aspect-[2/3] object-cover rounded-[14px] bg-white/[0.06];
+  @apply w-full aspect-[2/3] object-cover rounded-[5px] bg-white/[0.06];
   box-shadow: 0 24px 70px rgba(0, 0, 0, .55);
 }
 
@@ -2158,7 +2156,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 }
 
 .video-selection-series {
-  @apply m-0 text-accent text-[0.85rem] font-bold tracking-[0.12em] uppercase;
+  @apply m-0 text-accent text-[0.85rem] font-bold uppercase;
 }
 
 .video-selection-meta {
@@ -2290,8 +2288,6 @@ async function submitBecomeHost(payload: { username: string; password: string })
   /* Same glass surface as the controls strip directly above and the
      library / chat / topbar on either side. */
   background: rgba(11, 14, 28, 0.55);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   border-top: 1px solid var(--border-subtle);
 }
 
@@ -2318,9 +2314,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(180deg, rgba(11, 14, 28, 0.6) 0%, rgba(6, 7, 13, 0.6) 100%);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: var(--bg-primary);
   border-left: 1px solid var(--border-subtle);
 }
 
@@ -2427,7 +2421,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
   background: transparent;
   color: var(--text-secondary);
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: 5px;
   padding: 5px;
   width: 30px;
   height: 30px;
@@ -2595,14 +2589,14 @@ async function submitBecomeHost(payload: { username: string; password: string })
   padding: 5px 6px 5px 8px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: 5px;
   transition: background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .chat-composer:focus-within {
   background: var(--bg-surface-hover);
-  border-color: rgba(34, 211, 238, 0.4);
-  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.08);
+  border-color: rgba(123, 159, 212, 0.4);
+  box-shadow: 0 0 0 3px rgba(123, 159, 212, 0.08);
 }
 
 /* The global input rule has several type exclusions. The panel ID keeps
@@ -2630,13 +2624,13 @@ async function submitBecomeHost(payload: { username: string; password: string })
 .chat-composer-send {
   width: 30px;
   height: 30px;
-  border-radius: 9px;
+  border-radius: 5px;
   display: grid;
   place-items: center;
-  background: linear-gradient(135deg, var(--accent-primary), var(--accent-violet));
+  background: var(--accent-primary);
   color: var(--bg-deep);
   border: 0;
-  box-shadow: 0 2px 8px rgba(34, 211, 238, 0.3);
+  box-shadow: 0 2px 8px rgba(123, 159, 212, 0.3);
   cursor: pointer;
   flex-shrink: 0;
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);
@@ -2644,7 +2638,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
 .chat-composer-send:hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(34, 211, 238, 0.4);
+  box-shadow: 0 4px 12px rgba(123, 159, 212, 0.4);
 }
 
 .chat-composer-send:active {
@@ -2763,7 +2757,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
   padding: 0;
   background: transparent;
   border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border-radius: 5px;
   color: var(--text-muted);
   cursor: pointer;
 }
@@ -2788,7 +2782,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
   gap: 8px;
   background: rgba(11, 14, 28, 0.96);
   border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border-radius: 5px;
   box-shadow: var(--shadow-lg);
 }
 
@@ -2877,8 +2871,6 @@ async function submitBecomeHost(payload: { username: string; password: string })
     padding: var(--safe-top) max(var(--space-sm), var(--safe-right)) 0 max(var(--space-sm), var(--safe-left));
     background: rgba(11, 14, 28, 0.92);
     border-bottom: 1px solid var(--border-subtle);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
     z-index: 10;
   }
 
@@ -2887,7 +2879,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
     min-height: 36px;
     padding: 6px 10px;
     border: 1px solid var(--border-subtle);
-    border-radius: 9px;
+    border-radius: 5px;
     background: var(--bg-surface);
     color: var(--text-primary);
     font: 600 12px var(--font-sans);

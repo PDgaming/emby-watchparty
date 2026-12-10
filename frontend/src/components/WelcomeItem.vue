@@ -1,6 +1,6 @@
 <template>
   <div class="flex items-start gap-4 p-4 max-[640px]:px-4 max-[640px]:py-2 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-[var(--radius-md)]">
-    <i class="grid place-items-center w-11 h-11 shrink-0 text-accent bg-[var(--accent-primary-dim)] border border-[rgba(34,211,238,0.18)] rounded-xl">
+    <i class="grid place-items-center w-11 h-11 shrink-0 text-accent bg-[var(--accent-primary-dim)] border border-[rgba(123, 159, 212,0.18)] rounded-md">
       <slot name="icon"></slot>
     </i>
     <div class="flex-1 min-w-0">

@@ -171,7 +171,6 @@ function acknowledge() {
   align-items: center;
   justify-content: center;
   background: rgba(0, 0, 0, 0.75);
-  backdrop-filter: blur(8px);
   z-index: 1100;
 }
 
@@ -250,7 +249,7 @@ function acknowledge() {
   padding: var(--space-md);
   text-align: center;
   font-size: 1.4rem;
-  letter-spacing: 0.05em;
+
   margin: var(--space-md) 0;
   user-select: all;
 }

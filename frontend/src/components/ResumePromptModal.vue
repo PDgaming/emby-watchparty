@@ -77,19 +77,19 @@ const progressPercent = computed(() => {
   background: var(--bg-secondary, #181820);
   color: var(--color-text, #e8e8e8);
   border: 1px solid var(--border-subtle);
-  border-radius: 14px;
+  border-radius: 5px;
   padding: 28px 30px 22px;
   min-width: 360px;
   max-width: 520px;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.6),
-              0 0 0 1px rgba(0, 224, 255, 0.08) inset;
+              0 0 0 1px rgba(123, 159, 212, 0.08) inset;
 }
 
 .label {
   font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--color-accent-cyan, #00e0ff);
+
+
+  color: var(--color-accent-cyan, #7b9fd4);
   margin-bottom: 6px;
 }
 
@@ -126,7 +126,7 @@ const progressPercent = computed(() => {
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #00e0ff, #ff3ed6);
+  background: #7b9fd4;
 }
 
 .actions {
@@ -140,7 +140,7 @@ const progressPercent = computed(() => {
 .cancel {
   flex: 1;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: 5px;
   font-size: 0.95rem;
   font-weight: 600;
   cursor: pointer;
@@ -150,10 +150,10 @@ const progressPercent = computed(() => {
 }
 
 .resume {
-  background: linear-gradient(90deg, rgba(0, 224, 255, 0.22), rgba(255, 62, 214, 0.22));
-  border-color: rgba(0, 224, 255, 0.6);
+  background: var(--accent-primary-dim);
+  border-color: rgba(123, 159, 212, 0.6);
   color: var(--text-primary, #fff);
-  box-shadow: 0 0 12px rgba(0, 224, 255, 0.18);
+  box-shadow: none;
 }
 
 .resume:hover {
