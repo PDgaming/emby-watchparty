@@ -121,21 +121,40 @@ function clearHideTimer() {
 
 function scheduleHide() {
   clearHideTimer()
-  if (!isPlaying.value || isScrubbing.value || settingsOpen.value || volumePopoverOpen.value) return
+  if (isTouchPointer() || !isPlaying.value || isScrubbing.value || settingsOpen.value || volumePopoverOpen.value) return
   hideTimer = setTimeout(() => {
     hideTimer = null
-    if (isPlaying.value && !isScrubbing.value && !settingsOpen.value && !volumePopoverOpen.value) {
-      controlsVisible.value = false
+    if (isTouchPointer() || !isPlaying.value || isScrubbing.value || settingsOpen.value || volumePopoverOpen.value) {
+      return
     }
+    controlsVisible.value = false
   }, CONTROLS_HIDE_DELAY)
 }
 
-function showControls() {
+function showControls(pointerType = lastPointerType.value) {
+  if (pointerType) lastPointerType.value = pointerType
   controlsVisible.value = true
+  // Touch users need an explicit second tap on a control; don't auto-hide
+  // the chrome while they are trying to hit pause.
+  if (isTouchPointer(pointerType)) {
+    clearHideTimer()
+    return
+  }
   if (isPlaying.value) scheduleHide()
 }
 
 // ─── Playback actions ───────────────────────────────────────────────
+const lastPointerType = ref('mouse')
+let suppressNextVideoClick = false
+
+function notePointerType(event: PointerEvent) {
+  lastPointerType.value = event.pointerType || 'mouse'
+}
+
+function isTouchPointer(pointerType = lastPointerType.value) {
+  return pointerType === 'touch' || pointerType === 'pen'
+}
+
 function togglePlay() {
   const video = videoEl.value
   if (!video) return
@@ -149,7 +168,33 @@ function togglePlay() {
   }
 }
 
+function onVideoPointerDown(event: PointerEvent) {
+  notePointerType(event)
+  if (!isTouchPointer(event.pointerType)) return
+
+  // On touch screens, the first tap should reveal controls instead of
+  // immediately pausing playback for the whole party.
+  if (!controlsVisible.value) {
+    suppressNextVideoClick = true
+    showControls()
+    return
+  }
+
+  // When controls are already visible, keep taps from toggling playback;
+  // pause/play is handled by the explicit control button.
+  suppressNextVideoClick = true
+  showControls()
+}
+
 function onVideoClick() {
+  if (suppressNextVideoClick) {
+    suppressNextVideoClick = false
+    return
+  }
+  if (isTouchPointer()) {
+    showControls()
+    return
+  }
   togglePlay()
 }
 
@@ -657,12 +702,13 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
     'is-playing': isPlaying,
     'is-fullscreen': isFullscreen,
     'is-scrubbing': isScrubbing,
-  }" @pointermove="showControls" @pointerleave="scheduleHide" @focusin="showControls" @keydown="onKeydown">
+  }" @pointerdown="notePointerType" @pointermove="showControls" @pointerleave="scheduleHide" @focusin="showControls"
+    @keydown="onKeydown">
     <video id="videoElement" ref="videoEl" :title="title" tabindex="0" playsinline @play="onPlay" @pause="onPause"
       @seeking="onSeeking" @seeked="onSeeked" @timeupdate="onTimeupdate" @ended="onEnded" @waiting="onWaiting"
       @canplay="onCanPlay" @loadedmetadata="onLoadedMetadata" @durationchange="onLoadedMetadata" @playing="onPlaying"
-      @progress="onProgress" @volumechange="onVolumeChange" @ratechange="onRateChange" @click="onVideoClick"
-      @dblclick="toggleFullscreen" />
+      @progress="onProgress" @volumechange="onVolumeChange" @ratechange="onRateChange" @pointerdown="onVideoPointerDown"
+      @click="onVideoClick" @dblclick="toggleFullscreen" />
 
     <div class="player-scrim" aria-hidden="true" />
 
@@ -683,6 +729,16 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
     </Transition>
 
     <div class="player-controls flex flex-row items-center gap-1 p-1">
+      <button type="button" class="icon-btn p-0.5" :title="isPlaying ? t('player_pause') : t('player_play')"
+        :aria-label="isPlaying ? t('player_pause') : t('player_play')" @click="togglePlay">
+        <svg v-if="isPlaying" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+        </svg>
+        <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M8 5v14l11-7z" />
+        </svg>
+      </button>
+
       <div class="timeline-row flex-1">
         <span class="time current">{{ currentTimeLabel }}</span>
         <div class="timeline">

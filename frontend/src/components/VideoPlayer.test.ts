@@ -200,6 +200,43 @@ describe('VideoPlayer native HLS support', () => {
     vi.useRealTimers()
   })
 
+  it('on touch, first tap reveals hidden controls without toggling playback', async () => {
+    vi.useFakeTimers()
+    const playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined)
+    const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+
+    const wrapper = mount(VideoPlayer, {
+      props: {
+        streamUrl: '/hls/native/master.m3u8',
+        title: 'Movie',
+        playing: false,
+      },
+    })
+    const video = wrapper.get('video')
+    const videoEl = video.element as HTMLVideoElement
+    Object.defineProperty(videoEl, 'paused', { configurable: true, get: () => false })
+
+    await video.trigger('playing')
+    await vi.advanceTimersByTimeAsync(2600)
+    expect(wrapper.classes()).toContain('is-idle')
+
+    await video.trigger('pointerdown', { pointerType: 'touch' })
+    await video.trigger('click')
+
+    expect(wrapper.classes()).not.toContain('is-idle')
+    expect(playSpy).not.toHaveBeenCalled()
+    expect(pauseSpy).not.toHaveBeenCalled()
+    expect(wrapper.emitted('pause')).toBeUndefined()
+
+    // Second action should be an explicit control tap, not a video-surface tap.
+    const pauseButton = wrapper.get('.player-controls button.icon-btn')
+    await pauseButton.trigger('click')
+    expect(pauseSpy).toHaveBeenCalledTimes(1)
+
+    wrapper.unmount()
+    vi.useRealTimers()
+  })
+
   it('releases the native HLS request when the player unmounts', () => {
     const wrapper = mount(VideoPlayer, {
       props: {

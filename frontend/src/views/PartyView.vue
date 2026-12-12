@@ -1253,7 +1253,18 @@ async function submitBecomeHost(payload: { username: string; password: string })
   becomeHostBusy.value = true
   becomeHostError.value = null
   try {
-    const data = await auth.becomeHost(payload.username, payload.password)
+    let data = await auth.becomeHost(payload.username, payload.password)
+
+    // The HTTP session cookie can be missing/stale even when this tab is
+    // already in the party over sockets. Rebind the party session once and
+    // retry so "Become Host" still works.
+    if (!data.success && (data.message || '').toLowerCase().includes('join a party before logging in')) {
+      const rebound = await party.retrySession()
+      if (rebound) {
+        data = await auth.becomeHost(payload.username, payload.password)
+      }
+    }
+
     if (data.success) {
       showBecomeHostModal.value = false
       // Caller is now host. Pop the library open so they can pick.
