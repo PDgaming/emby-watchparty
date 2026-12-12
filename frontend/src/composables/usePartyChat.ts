@@ -17,6 +17,7 @@ export interface ChatMessage {
 export function usePartyChat(socket: SocketStore, party: PartyStore) {
   const messages = ref<ChatMessage[]>([])
   const input = ref('')
+  const messagesEl = ref<HTMLElement | null>(null)
   const showParticipants = ref(false)
   const showMobileChat = ref(true)
   const rateLimitError = ref<string | null>(null)
@@ -31,12 +32,29 @@ export function usePartyChat(socket: SocketStore, party: PartyStore) {
   const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>()
   let rateLimitTimer: ReturnType<typeof setInterval> | null = null
 
-  const receiveMessage = (data: ServerToClientPayloads['chat_message']) => {
-    messages.value.push(data)
+  function isNearBottom(element: HTMLElement, threshold = 120) {
+    return element.scrollHeight - element.scrollTop - element.clientHeight <= threshold
+  }
+
+  function scrollToBottom(force = false) {
     void nextTick(() => {
-      const element = document.querySelector('.chat-messages')
-      if (element) element.scrollTop = element.scrollHeight
+      const element = messagesEl.value
+      if (!element) return
+      if (force || isNearBottom(element)) {
+        element.scrollTop = element.scrollHeight
+      }
     })
+  }
+
+  function pushMessage(message: ChatMessage) {
+    const element = messagesEl.value
+    const shouldStick = !element || isNearBottom(element)
+    messages.value.push(message)
+    scrollToBottom(shouldStick)
+  }
+
+  const receiveMessage = (data: ServerToClientPayloads['chat_message']) => {
+    pushMessage(data)
   }
 
   const receiveRateLimit = (data: ServerToClientPayloads['rate_limited']) => {
@@ -115,7 +133,7 @@ export function usePartyChat(socket: SocketStore, party: PartyStore) {
   }
 
   function addSystemMessage(message: string) {
-    messages.value.push({
+    pushMessage({
       username: 'System',
       message,
       timestamp: new Date().toISOString(),
@@ -126,6 +144,7 @@ export function usePartyChat(socket: SocketStore, party: PartyStore) {
   return {
     messages,
     input,
+    messagesEl,
     showParticipants,
     showMobileChat,
     rateLimitError,
@@ -137,5 +156,6 @@ export function usePartyChat(socket: SocketStore, party: PartyStore) {
     restoreDraft,
     insertEmoji,
     addSystemMessage,
+    scrollToBottom,
   }
 }

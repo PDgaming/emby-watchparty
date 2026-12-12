@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
-import LanguageSelector from '@/components/LanguageSelector.vue'
 import HelloWorld from './HelloWorld.vue'
 import WelcomeItem from './WelcomeItem.vue'
 import ToolingIcon from './icons/IconTooling.vue'
@@ -15,10 +14,6 @@ defineEmits<{ retry: [] }>()
     role="status" aria-live="polite">
     <div
       class="glass w-full max-w-[760px] p-[clamp(1.25rem,3vw,2.5rem)] flex flex-col gap-6 shadow-[var(--shadow-lg)] max-[640px]:p-6">
-      <div class="flex items-center justify-between gap-4 flex-wrap max-[640px]:items-start">
-        <div class="badge badge-primary">Watch Party</div>
-        <LanguageSelector class="ml-auto max-[640px]:ml-0" />
-      </div>
       <HelloWorld :msg="t('interface.the_welcome.starting_watchparty')">
         {{ t('interface.the_welcome.vue_is_connecting_to_your_watchparty_server') }}
       </HelloWorld>

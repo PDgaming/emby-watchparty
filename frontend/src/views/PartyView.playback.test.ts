@@ -26,6 +26,7 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: 'B39AZ' }, query: {} }),
   useRouter: () => ({ push: routerPush, replace: vi.fn() }),
   RouterLink: { template: '<a><slot /></a>' },
+  onBeforeRouteLeave: vi.fn(),
 }))
 
 // One socket for the whole module. The existing PartyView mocks build a fresh

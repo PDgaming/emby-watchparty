@@ -23,6 +23,7 @@ vi.mock('vue-router', () => ({
   useRoute: () => ({ params: { id: 'B39AZ' }, query: {} }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   RouterLink: { template: '<a><slot /></a>' },
+  onBeforeRouteLeave: vi.fn(),
 }))
 
 vi.mock('@/stores/socket', () => ({ useSocketStore: () => socket }))

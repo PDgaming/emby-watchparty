@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
 import { computed, ref, watch, onMounted, onUnmounted, nextTick, defineAsyncComponent } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { useSocketStore } from '@/stores/socket'
 import { usePartyStore, getClientId } from '@/stores/party'
 import VideoPlayer from '@/components/VideoPlayer.vue'
@@ -41,6 +41,7 @@ const ResumePromptModal = defineAsyncComponent(
 const AdminPanel = defineAsyncComponent(
   () => import('@/components/AdminPanel.vue'),
 )
+import LeavePartyConfirmModal from '@/components/LeavePartyConfirmModal.vue'
 import { api } from '@/api/client'
 import type { ServerToClientPayloads } from '@/types/socket.generated'
 import { avatarUrl as fallbackAvatarUrl } from '@/utils/avatar'
@@ -72,6 +73,7 @@ const avatar = useAvatarStore()
 const {
   messages: chatMessages,
   input: chatInput,
+  messagesEl: chatMessagesEl,
   showParticipants,
   showMobileChat,
   rateLimitError: chatRateLimitError,
@@ -82,7 +84,12 @@ const {
   send: sendChat,
   restoreDraft: restoreChatDraft,
   addSystemMessage,
+  scrollToBottom: scrollChatToBottom,
 } = usePartyChat(socket, party)
+
+watch(showMobileChat, (visible) => {
+  if (visible) scrollChatToBottom(true)
+})
 const {
   showAdminModal,
   adminTriggerBtn,
@@ -159,13 +166,94 @@ const PARTY_GONE_SECONDS = 8
 const partyGoneCountdown = ref(PARTY_GONE_SECONDS)
 let partyGoneTimer: ReturnType<typeof setInterval> | null = null
 
-function leaveForIndex() {
+// The header Leave button and the route guard both funnel through this one
+// dialog. A route change away from the party is a leave too, but it has to
+// wait for the viewer's answer before it can proceed, so it is parked in
+// `pendingLeaveNavigation` until the dialog resolves.
+const showLeaveConfirm = ref(false)
+const skipLeaveConfirm = ref(false)
+let pendingLeaveNavigation: ((allowed: boolean) => void) | null = null
+
+function requestLeave() {
+  showHeaderMenu.value = false
+  showLeaveConfirm.value = true
+}
+
+function cancelLeave() {
+  showLeaveConfirm.value = false
+  pendingLeaveNavigation?.(false)
+  pendingLeaveNavigation = null
+}
+
+async function confirmLeave() {
+  showLeaveConfirm.value = false
+  const navigation = pendingLeaveNavigation
+  pendingLeaveNavigation = null
+  skipLeaveConfirm.value = true
+  try {
+    // Await so the session-clear request lands before any subsequent
+    // navigation to /admin or /version reads /api/v2/auth/status.
+    // The store treats server errors as best-effort; catching here keeps a
+    // failed cleanup from stranding a navigation the viewer already approved.
+    await party.leave().catch(() => undefined)
+    if (navigation) {
+      // Resume the route change that opened the dialog; its target is
+      // wherever the viewer was already going.
+      navigation(true)
+    } else {
+      await router.push('/')
+    }
+  } finally {
+    skipLeaveConfirm.value = false
+  }
+}
+
+// Server-driven exits (dissolved, rejected, not found) are not the viewer's
+// choice, so they skip the dialog and never leave them stuck on a dead screen.
+async function redirectAway() {
+  skipLeaveConfirm.value = true
+  try {
+    await router.push('/')
+  } finally {
+    skipLeaveConfirm.value = false
+  }
+}
+
+// Browser back/forward or any other route change away from this party asks
+// first. Cancelling keeps the viewer on the party and leaves the session
+// untouched. The admin and version-info pages are temporary views that
+// deliberately keep the session (their back links return to the room), so
+// visiting them is not a leave.
+onBeforeRouteLeave((to) => {
+  if (to?.name === 'admin' || to?.name === 'version') return true
+  if (skipLeaveConfirm.value || !joined.value || !party.partyId) return true
+  // A superseded tab or a party the server already dropped is not really
+  // holding the session anymore; clearing the shared party cookie from here
+  // would just disturb the tab that does.
+  if (party.supersededBy || party.partyMissing) return true
+  showLeaveConfirm.value = true
+  return new Promise<boolean>((resolve) => {
+    // A second back/forward press while the dialog is open must not orphan
+    // the first navigation's promise. Abort the older attempt.
+    pendingLeaveNavigation?.(false)
+    pendingLeaveNavigation = resolve
+  })
+})
+
+async function leaveForIndex() {
   if (partyGoneTimer) clearInterval(partyGoneTimer)
   partyGoneTimer = null
-  // Clears the party-bound cookie on the way out. Without it the stale
-  // binding follows the viewer to the next party they join.
-  party.leave()
-  router.push('/')
+  // The party is already gone, so this is cleanup rather than a user leave and
+  // must not ask for confirmation.
+  skipLeaveConfirm.value = true
+  try {
+    // Clears the party-bound cookie on the way out. Without it the stale
+    // binding follows the viewer to the next party they join.
+    await party.leave()
+    await router.push('/')
+  } finally {
+    skipLeaveConfirm.value = false
+  }
 }
 
 // Starts on the transition into "gone", not on a timer set up front, because
@@ -653,7 +741,7 @@ onMounted(async () => {
     const msg = data?.message || t('party.unknown_error')
     if (msg.includes('not found')) {
       alert(t('party.party_not_found', { code: String(route.params.id) }))
-      router.push('/')
+      void redirectAway()
       return
     }
     if (!joined.value) {
@@ -692,7 +780,7 @@ onMounted(async () => {
   onLifecycleEvent('join_rejected', (data: ServerToClientPayloads['join_rejected']) => {
     const msg = data?.message || t('party.the_party_declined_your_request_to_join')
     alert(msg)
-    router.push('/')
+    void redirectAway()
   })
 
   // Party was dissolved server-side (e.g. an admin disabled static
@@ -700,7 +788,7 @@ onMounted(async () => {
   onLifecycleEvent('party_dissolved', async () => {
     alert(t('party.this_party_has_been_closed_by_an_administrator'))
     await party.leave()
-    router.push('/')
+    await redirectAway()
   })
 
   // Vote resolved as fail while we were the late joiner: the store
@@ -710,7 +798,7 @@ onMounted(async () => {
     // only handle the redirect case here (late joiner got rejected).
     if (data.result === 'fail' && !party.partyId) {
       // If the store's leave() already ran, party.partyId is null.
-      router.push('/')
+      void redirectAway()
     }
   })
 
@@ -835,13 +923,6 @@ async function copyPartyId() {
     copyState.value = 'idle'
     copyResetTimer = null
   }, 2000)
-}
-
-async function leaveParty() {
-  // Await so the session-clear request lands before any subsequent
-  // navigation to /admin or /version reads /api/v2/auth/status.
-  await party.leave()
-  router.push('/')
 }
 
 let wasPlayingBeforeSeek = false
@@ -1436,7 +1517,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
               </svg>
             </button>
 
-            <button @click="leaveParty(); showHeaderMenu = false"
+            <button @click="requestLeave()"
               class="inline-flex items-center gap-1.5 p-1.5 hover:bg-(--bg-surface) text-[13px] font-medium text-[#fb7185] bg-transparent border border-transparent rounded-[5px] cursor-pointer whitespace-nowrap transition"
               :title="t('party.leave_party')">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
@@ -1684,7 +1765,8 @@ async function submitBecomeHost(payload: { username: string; password: string })
           </div>
 
           <div
-            class="flex-1 min-h-0 overflow-y-auto p-[var(--space-sm)_var(--space-md)] font-[family-name:var(--chat-font-family,var(--font-sans))] text-[length:var(--chat-font-size,14px)] leading-[1.5)] bg-[var(--bg-deep)]"
+            ref="chatMessagesEl"
+            class="chat-messages flex-1 min-h-0 overflow-y-auto p-[var(--space-sm)_var(--space-md)] font-[family-name:var(--chat-font-family,var(--font-sans))] text-[length:var(--chat-font-size,14px)] leading-[1.5)] bg-[var(--bg-deep)]"
             role="status" aria-live="polite" aria-relevant="additions text">
             <div v-for="(msg, i) in chatMessages" :key="i"
               :class="['mb-[var(--space-xs)] px-[var(--space-xs)]', { 'system-msg': msg.system }]">
@@ -1789,6 +1871,10 @@ async function submitBecomeHost(payload: { username: string; password: string })
       </div>
     </div>
   </div>
+
+  <!-- Leaving the party happens only after this confirmation, whether the
+       viewer pressed Leave or navigated away from the party. -->
+  <LeavePartyConfirmModal v-if="showLeaveConfirm" @confirm="confirmLeave" @cancel="cancelLeave" />
 
   <!-- Late-joiner vote modal (existing users) -->
   <JoinVoteModal />
