@@ -10,10 +10,9 @@ import LanguageSelector from '@/components/LanguageSelector.vue'
 
 // Async-loaded so they don't ship in the initial PartyView bundle.
 // LibraryBrowser pulls in the full library tree + thumbnail helpers,
-// EmojiPicker has its emoji table inline, and the modals are only
-// opened on demand. hls.js is also large but lives inside VideoPlayer,
-// which we deliberately keep sync so the video can start as soon as
-// the route is mounted.
+// and the modals are only opened on demand. hls.js is also large but
+// lives inside VideoPlayer, which we deliberately keep sync so the
+// video can start as soon as the route is mounted.
 const LibraryBrowser = defineAsyncComponent(
   () => import('@/components/LibraryBrowser.vue'),
 )
@@ -56,7 +55,6 @@ import { usePartyStream } from '@/composables/usePartyStream'
 import { usePartyPlayback } from '@/composables/usePartyPlayback'
 import { usePartyLifecycle } from '@/composables/usePartyLifecycle'
 import { useChatPanelResize } from '@/composables/useChatPanelResize'
-import { useChatAppearance } from '@/composables/useChatAppearance'
 // Brand mark asset. Vite resolves this to a hashed URL at build time
 // (and inlines small assets), so the WebP ships with cache-busting and
 // no runtime path drift. Sits on top of the cyan->magenta gradient
@@ -296,9 +294,6 @@ const {
   resetWidth: resetChatWidth,
   resizeWithKeyboard: resizeChatWithKeyboard,
 } = useChatPanelResize()
-const {
-  style: chatAppearanceStyle,
-} = useChatAppearance()
 const selectionIsSlow = ref(false)
 let selectionSlowTimer: ReturnType<typeof setTimeout> | null = null
 const pendingSelection = computed(() => party.pendingVideoSelection)
@@ -1748,11 +1743,10 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
         <!-- Chat -->
         <div v-if="showMobileChat" id="party-chat-panel"
-          class="party-chat-panel w-auto min-w-0 min-h-0 overflow-hidden flex flex-col bg-(--bg-secondary) border-l border-(--border-subtle)"
-          :class="{ hidden: showLibrary }" :style="chatAppearanceStyle">
-          <div
-            class="chat-header shrink-0 p-[var(--space-sm)_var(--space-md)] border-b border-[var(--border-subtle)] flex justify-between items-center bg-[var(--bg-secondary)]">
-            <h3 class="m-0 text-[0.95rem] font-medium">{{ t('party.chat') }}</h3>
+          class="party-chat-panel chat-panel-shell w-auto min-w-0 min-h-0 overflow-hidden flex flex-col"
+          :class="{ hidden: showLibrary }">
+          <div class="chat-header shrink-0">
+            <h3>{{ t('party.chat') }}</h3>
             <div class="flex items-center gap-[var(--space-sm)]">
               <button type="button"
                 class="flex items-center gap-[var(--space-xs)] border-0 bg-transparent p-0 text-inherit cursor-pointer font-[inherit]"
@@ -1797,71 +1791,64 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
           <div
             ref="chatMessagesEl"
-            class="chat-messages flex-1 min-h-0 overflow-y-auto p-[var(--space-sm)_var(--space-md)] font-[family-name:var(--chat-font-family,var(--font-sans))] text-[length:var(--chat-font-size,14px)] leading-[1.5)] bg-[var(--bg-deep)]"
+            class="chat-messages flex-1 min-h-0 overflow-y-auto py-3 font-[family-name:var(--chat-font-family,var(--font-sans))] text-[length:var(--chat-font-size,14px)] leading-[1.375]"
             role="status" aria-live="polite" aria-relevant="additions text">
             <div v-for="(msg, i) in chatMessages" :key="i"
-              :class="['mb-[var(--space-xs)] px-[var(--space-xs)]', { 'system-msg': msg.system }]">
+              :class="['chat-row group', { 'system-msg': msg.system, 'chat-row-self': !msg.system && msg.username === party.username }]">
               <template v-if="msg.system">
-                <div class="flex justify-center px-[var(--space-xs)]">
-                  <div
-                    class="inline-flex items-center gap-6 p-1 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-full text-text-muted text-[0.88em] font-medium max-w-full text-center">
-                    <svg class="text-[var(--accent-primary)] shrink-0" viewBox="0 0 24 24" width="12" height="12"
+                <div class="chat-system-row">
+                  <span class="chat-system-line" aria-hidden="true"></span>
+                  <span class="chat-system-text">
+                    <svg class="chat-system-icon" viewBox="0 0 24 24" width="14" height="14"
                       fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                       aria-hidden="true">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>
-                    <span>{{ msg.message }}</span>
-                  </div>
+                    {{ msg.message }}
+                  </span>
+                  <span class="chat-system-line" aria-hidden="true"></span>
                 </div>
               </template>
               <template v-else>
-                <div class="flex items-end gap-[var(--space-sm)]"
-                  :class="{ 'justify-end': msg.username === party.username }">
-                  <img v-if="msg.username !== party.username" :src="chatAvatarSrc(msg)"
-                    class="w-[28px] h-[28px] mt-[1px] rounded-full shrink-0" :alt="msg.username" />
-                  <div
-                    class="flex flex-col gap-[2px] px-2 py-1 rounded-[var(--radius-md)] max-w-[75%] min-w-0 break-words text-inherit"
-                    :class="{ 'bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-bl-[var(--radius-sm)]': msg.username !== party.username, 'bg-[var(--accent-primary-dim)] border border-[var(--border-accent)] rounded-br-[var(--radius-sm)]': msg.username === party.username }">
-                    <strong class="text-[0.88em] font-bold"
-                      :class="{ 'text-[var(--accent-primary)]': msg.username !== party.username, 'text-[var(--accent-secondary)]': msg.username === party.username }">{{
-                        msg.username }}</strong>
-                    <span>{{ msg.message }}</span>
+                <div class="chat-message-row">
+                  <img :src="chatAvatarSrc(msg)" class="chat-avatar" :alt="msg.username" />
+                  <div class="chat-message-body">
+                    <div class="chat-message-meta">
+                      <span class="chat-username" :class="{ 'is-self': msg.username === party.username }">{{ msg.username }}</span>
+                      <span class="chat-timestamp">{{ new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }}</span>
+                    </div>
+                    <div class="chat-msg msg-bubble">
+                      <span class="chat-message-text">{{ msg.message }}</span>
+                    </div>
                   </div>
-                  <img v-if="msg.username === party.username" :src="chatAvatarSrc(msg)"
-                    class="w-[28px] h-[28px] mt-[1px] rounded-full shrink-0" :alt="msg.username" />
                 </div>
               </template>
             </div>
           </div>
-          <div
-            class="chat-composer-wrap shrink-0 border-t border-[var(--border-subtle)] bg-[var(--bg-secondary)] p-[var(--space-sm)]">
-            <div
-              class="chat-composer flex items-center gap-2 bg-[var(--bg-surface)] p-1.5 rounded-[5px] border border-[var(--border-subtle)] transition">
-              <input v-model="chatInput" @keypress.enter="sendChat" :placeholder="t('party.type_a_message')"
-                class="chat-composer-input flex-1 min-w-0 p-2 bg-transparent border-0 font-[family-name:var(--chat-font-family,var(--font-sans))] text-[length:var(--chat-font-size,14px)] text-text-primary outline-none" />
-              <button @click="sendChat"
-                class="chat-send-btn rounded-[5px] grid p-2.5 bg-accent place-items-center text-[var(--bg-deep)] border-0 shrink-0 cursor-pointer transition hover:bg-[#7b9fd4] disabled:opacity-45 disabled:cursor-not-allowed"
-                :title="t('party.send')" :aria-label="t('party.send_message')" :disabled="chatRateLimitRetryAfter > 0">
-                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"
-                  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <line x1="22" y1="2" x2="11" y2="13" />
-                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
-                </svg>
-              </button>
-            </div>
-
-            <p v-if="chatRateLimitError" class="text-[var(--color-danger)]" role="alert">
+          <div class="chat-composer-wrap shrink-0 px-4 pb-4 pt-2">
+            <p v-if="chatRateLimitError" class="chat-rate-limit" role="alert">
               {{ chatRateLimitError }}
               <span v-if="chatRateLimitRetryAfter > 0">
                 {{ t('party.retry_in_sentence', { count: chatRateLimitRetryAfter }) }}
               </span>
             </p>
-            <div v-if="chatUnsentDrafts.length" class="flex flex-wrap items-center gap-1 mt-[1px] text-[0.78rem]">
-              <span class="text-[var(--text-muted)]">{{ t('party.not_sent_tap_to_restore') }}</span>
+            <div v-if="chatUnsentDrafts.length" class="chat-unsent-drafts">
+              <span class="chat-unsent-label">{{ t('party.not_sent_tap_to_restore') }}</span>
               <button v-for="(draft, index) in chatUnsentDrafts" :key="`${index}-${draft}`" type="button"
-                class="max-w-full overflow-hidden text-ellipsis whitespace-nowrap px-2 py-0.5 border border-white/20 rounded-full bg-white/[0.06] text-inherit cursor-pointer disabled:cursor-not-allowed disabled:opacity-55"
+                class="chat-unsent-pill"
                 :disabled="!!chatInput" :title="draft" @click="restoreChatDraft(index)">
                 {{ draft }}
+              </button>
+            </div>
+            <div class="chat-composer">
+              <input v-model="chatInput" @keypress.enter="sendChat" :placeholder="t('party.type_a_message')"
+                class="chat-composer-input" />
+              <button @click="sendChat"
+                class="chat-send-btn"
+                :title="t('party.send')" :aria-label="t('party.send_message')" :disabled="chatRateLimitRetryAfter > 0">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+                  <path d="M2 21l21-9L2 3v7l15 2-15 2v7z" />
+                </svg>
               </button>
             </div>
           </div>
@@ -2431,7 +2418,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--bg-primary);
+  background: var(--bg-secondary);
   border-left: 1px solid var(--border-subtle);
 }
 
@@ -2473,17 +2460,22 @@ async function submitBecomeHost(payload: { username: string; password: string })
 }
 
 .chat-header {
-  padding: var(--space-sm) var(--space-md);
+  padding: 12px 16px;
   border-bottom: 1px solid var(--border-subtle);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  background: var(--bg-secondary);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.18);
+  z-index: 1;
 }
 
 .chat-header h3 {
   margin: 0;
-  font-size: 0.95rem;
-  font-weight: 500;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-family: var(--font-sans);
 }
 
 .chat-header-actions {
@@ -2520,7 +2512,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
   padding: 0.1rem 0.55rem;
   border-radius: var(--radius-full);
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .participant-arrow {
@@ -2537,22 +2529,19 @@ async function submitBecomeHost(payload: { username: string; password: string })
   display: none;
   background: transparent;
   color: var(--text-secondary);
-  border: 1px solid var(--border-subtle);
-  border-radius: 5px;
+  border: 0;
+  border-radius: 4px;
   padding: 5px;
   width: 30px;
   height: 30px;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
-  font-family: var(--font-sans);
   cursor: pointer;
-  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+  transition: background var(--transition-fast), color var(--transition-fast);
 }
 
 .chat-close-btn:hover {
-  background: var(--bg-surface);
-  border-color: var(--border-hover);
+  background: var(--bg-surface-hover);
   color: var(--text-primary);
 }
 
@@ -2572,7 +2561,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 }
 
 .participant-self {
-  color: var(--accent-primary);
+  color: var(--text-primary);
   font-weight: 600;
 }
 
@@ -2582,191 +2571,248 @@ async function submitBecomeHost(payload: { username: string; password: string })
   color: var(--text-muted);
 }
 
+/* Discord-style message list layout, using app theme colors */
 .chat-messages {
   flex: 1;
   overflow-y: auto;
-  padding: var(--space-sm) var(--space-md);
+  padding: 8px 0;
   font-family: var(--chat-font-family, var(--font-sans));
   font-size: var(--chat-font-size, 14px);
-  line-height: 1.5;
+  line-height: 1.375;
+  color: var(--text-primary);
+  background: var(--bg-secondary);
 }
 
-.chat-msg {
-  margin-bottom: var(--space-xs);
-  padding: var(--space-xs) 0;
+.chat-row {
+  padding: 2px 48px 2px 16px;
+  margin-top: 0;
 }
 
-.msg-bubble-row {
+.chat-row:not(.system-msg):hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.chat-row + .chat-row:not(.system-msg) {
+  margin-top: 10px;
+}
+
+.chat-message-row {
   display: flex;
-  align-items: flex-end;
-  gap: var(--space-sm);
+  align-items: flex-start;
+  gap: 16px;
 }
 
-.msg-bubble-row.msg-self {
-  justify-content: flex-end;
+.chat-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin-top: 2px;
+  background: var(--bg-deep);
+  object-fit: cover;
 }
 
-.msg-bubble {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
-  max-width: 75%;
+.chat-message-body {
   min-width: 0;
-  word-break: break-word;
-  font-size: inherit;
+  flex: 1;
 }
 
-.bubble-other {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-bottom-left-radius: var(--radius-sm);
+.chat-message-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 2px;
+  line-height: 1.375;
 }
 
-.bubble-self {
-  background: var(--accent-primary-dim);
-  border: 1px solid var(--border-accent);
-  border-bottom-right-radius: var(--radius-sm);
+.chat-username {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  cursor: default;
 }
 
-.msg-bubble strong {
-  font-size: 0.88em;
-  font-weight: 600;
+.chat-username:hover {
+  text-decoration: underline;
 }
 
-.bubble-other strong {
+.chat-username.is-self {
   color: var(--accent-primary);
 }
 
-.bubble-self strong {
-  color: var(--accent-secondary);
+.chat-timestamp {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  font-weight: 400;
 }
 
-/* Avatars */
-.avatar {
-  border-radius: var(--radius-full);
-  flex-shrink: 0;
+.chat-msg.msg-bubble {
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  max-width: 100%;
+  min-width: 0;
+  word-break: break-word;
+  white-space: pre-wrap;
+  color: var(--text-primary);
 }
 
-.avatar-sm {
-  width: 22px;
-  height: 22px;
+.chat-message-text {
+  display: block;
+  color: var(--text-secondary);
 }
 
-.avatar-chat {
-  width: 28px;
-  height: 28px;
-  margin-top: 1px;
-}
-
-/* System message: centered pill bubble with a cyan icon. The outer
-   .chat-msg row is normally left-aligned for user messages; the inline
-   flex on .sys-msg + align-self:center inside a flex column keeps the
-   pill centred within the message stream regardless. */
+/* System message: divider line */
 .system-msg {
-  display: flex;
-  justify-content: center;
-  padding: var(--space-xs) 0;
+  padding: 6px 16px;
+  margin: 8px 0;
 }
 
-.sys-msg {
+.chat-system-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.chat-system-line {
+  flex: 1;
+  height: 1px;
+  background: var(--border-subtle);
+  min-width: 12px;
+}
+
+.chat-system-text {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-full);
-  color: var(--text-muted);
-  font-size: 0.88em;
-  font-weight: 500;
-  max-width: 100%;
+  gap: 8px;
   text-align: center;
 }
 
-.sys-msg svg {
-  color: var(--accent-primary);
+.chat-system-icon {
+  color: var(--accent-green);
   flex-shrink: 0;
 }
 
-.chat-input {
-  padding: var(--space-sm) var(--space-md);
-  border-top: 1px solid var(--border-subtle);
+/* Composer */
+.chat-composer-wrap {
+  background: var(--bg-secondary);
+  padding: 0 16px 16px;
 }
 
-/* Unified composer pill: emoji trigger on the left, bare input in the
-   middle, gradient send button on the right. Focus-within lifts the
-   surface and adds a cyan ring so the whole pill reads as one focused
-   element rather than three competing controls. */
+.chat-rate-limit {
+  margin: 0 0 8px;
+  color: var(--color-danger);
+  font-size: 0.8125rem;
+}
+
+.chat-unsent-drafts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 0.78rem;
+}
+
+.chat-unsent-label {
+  color: var(--text-muted);
+}
+
+.chat-unsent-pill {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.chat-unsent-pill:hover:not(:disabled) {
+  background: var(--bg-surface-hover);
+  color: var(--text-primary);
+}
+
+.chat-unsent-pill:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .chat-composer {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 6px 5px 8px;
+  gap: 8px;
+  padding: 0 8px 0 4px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 5px;
-  transition: background var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+  border-radius: 8px;
+  min-height: 44px;
 }
 
 .chat-composer:focus-within {
-  background: var(--bg-surface-hover);
-  border-color: rgba(123, 159, 212, 0.4);
-  box-shadow: 0 0 0 3px rgba(123, 159, 212, 0.08);
+  border-color: var(--border-hover);
+  box-shadow: none;
 }
 
-/* The global input rule has several type exclusions. The panel ID keeps
-   these composer overrides stronger without changing other form controls. */
 #party-chat-panel .chat-composer-input {
   flex: 1;
   min-width: 0;
-  /* Override the global input chip styling -- the surface/border live
-     on the composer pill now, the input itself is bare. */
-  padding: 6px 4px;
+  padding: 11px 8px;
   background: none;
   border: 0;
   border-radius: 0;
   font-family: var(--chat-font-family, var(--font-sans));
   font-size: var(--chat-font-size, 14px);
+  line-height: 1.375;
   color: var(--text-primary);
+}
+
+#party-chat-panel .chat-composer-input::placeholder {
+  color: var(--text-muted);
 }
 
 #party-chat-panel .chat-composer-input:focus {
   background: none;
   border: 0;
   box-shadow: none;
+  outline: none;
 }
 
-.chat-composer-send {
-  width: 30px;
-  height: 30px;
-  border-radius: 5px;
+.chat-send-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
   display: grid;
   place-items: center;
-  background: var(--accent-primary);
-  color: var(--bg-deep);
+  background: transparent;
+  color: var(--text-muted);
   border: 0;
-  box-shadow: 0 2px 8px rgba(123, 159, 212, 0.3);
   cursor: pointer;
   flex-shrink: 0;
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+  transition: color var(--transition-fast), background var(--transition-fast), transform var(--transition-fast);
 }
 
-.chat-composer-send:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(123, 159, 212, 0.4);
+.chat-send-btn:hover:not(:disabled) {
+  color: var(--accent-primary);
+  background: var(--accent-primary-dim);
 }
 
-.chat-composer-send:active {
-  transform: translateY(0);
+.chat-send-btn:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
-.chat-composer-send:disabled {
+.chat-send-btn:disabled {
+  color: var(--text-muted);
   opacity: 0.45;
   cursor: not-allowed;
-  transform: none;
-  box-shadow: none;
 }
 
 /* ─── Version Modal ─── */
