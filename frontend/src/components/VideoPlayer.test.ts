@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -228,6 +228,18 @@ describe('VideoPlayer native HLS support', () => {
     expect(pauseSpy).not.toHaveBeenCalled()
     expect(wrapper.emitted('pause')).toBeUndefined()
 
+    // Touch gets the same auto-hide as mouse: left alone, the revealed
+    // chrome hides again after the delay -- and hiding is not a pause.
+    await vi.advanceTimersByTimeAsync(2600)
+    expect(wrapper.classes()).toContain('is-idle')
+    expect(pauseSpy).not.toHaveBeenCalled()
+    expect(wrapper.emitted('pause')).toBeUndefined()
+
+    // Reveal again, then the explicit control tap pauses.
+    await video.trigger('pointerdown', { pointerType: 'touch' })
+    await video.trigger('click')
+    expect(wrapper.classes()).not.toContain('is-idle')
+
     // Second action should be an explicit control tap, not a video-surface tap.
     const pauseButton = wrapper.get('.player-controls button.icon-btn')
     await pauseButton.trigger('click')
@@ -252,5 +264,137 @@ describe('VideoPlayer native HLS support', () => {
 
     expect(video.getAttribute('src')).toBeNull()
     expect(video.load).toHaveBeenCalledOnce()
+  })
+})
+
+describe('VideoPlayer subtitle overlay', () => {
+  interface FakeCue {
+    text: string
+    startTime: number
+    endTime: number
+    getCueAsHTML: () => DocumentFragment
+  }
+
+  // jsdom has no real TextTrack pipeline, so stand in a track object with
+  // the slice the overlay uses: mode, activeCues, cuechange listeners.
+  function fakeCue(text: string, startTime = 0, endTime = 5): FakeCue {
+    return {
+      text,
+      startTime,
+      endTime,
+      getCueAsHTML() {
+        const fragment = document.createDocumentFragment()
+        fragment.appendChild(document.createTextNode(text))
+        return fragment
+      },
+    }
+  }
+
+  function fakeTrack(cues: FakeCue[], mode: string = 'showing') {
+    const listeners = new Map<string, Array<() => void>>()
+    return {
+      mode,
+      activeCues: cues as unknown as TextTrackCueList,
+      addEventListener(type: string, listener: () => void) {
+        listeners.set(type, [...(listeners.get(type) ?? []), listener])
+      },
+      removeEventListener(type: string, listener: () => void) {
+        listeners.set(type, (listeners.get(type) ?? []).filter((fn) => fn !== listener))
+      },
+      fire(type: string) {
+        for (const listener of listeners.get(type) ?? []) listener()
+      },
+    }
+  }
+
+  // A <track> element for subtitle stream index 3, the URL shape the
+  // player matches activeSubtitleIndex against.
+  function appendSubtitleTrack(wrapper: ReturnType<typeof mount>, track: unknown) {
+    const video = wrapper.get('video').element as HTMLVideoElement
+    const element = document.createElement('track')
+    element.kind = 'subtitles'
+    element.label = 'English'
+    element.src = 'http://localhost/api/v2/items/item-1/subtitles/source-1/3'
+    Object.defineProperty(element, 'track', { value: track })
+    video.appendChild(element)
+    return element
+  }
+
+  function mountPlayer(props: Record<string, unknown> = {}) {
+    setActivePinia(createPinia())
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
+    return mount(VideoPlayer, {
+      props: {
+        streamUrl: '/hls/native/master.m3u8',
+        title: 'Movie',
+        playing: false,
+        activeSubtitleIndex: 3,
+        ...props,
+      },
+    })
+  }
+
+  it('paints the selected track cues in the overlay and takes the track off native rendering', async () => {
+    const wrapper = mountPlayer()
+    const track = fakeTrack([fakeCue('Hello party')])
+    appendSubtitleTrack(wrapper, track)
+
+    await vi.waitFor(() => {
+      expect(wrapper.get('.subtitle-overlay').text()).toContain('Hello party')
+    })
+    // 'hidden' is the app-rendered contract: cues still evaluate, but the
+    // browser does not also paint them underneath the control bar.
+    expect(track.mode).toBe('hidden')
+    expect(wrapper.get('.subtitle-overlay').isVisible()).toBe(true)
+
+    wrapper.unmount()
+  })
+
+  it('repaints when cuechange reports a new active cue', async () => {
+    const wrapper = mountPlayer()
+    const track = fakeTrack([fakeCue('First line', 0, 5)])
+    appendSubtitleTrack(wrapper, track)
+    await vi.waitFor(() => {
+      expect(wrapper.get('.subtitle-overlay').text()).toContain('First line')
+    })
+
+    track.activeCues = [fakeCue('Second line', 5, 9)] as unknown as TextTrackCueList
+    track.fire('cuechange')
+    await flushPromises()
+
+    expect(wrapper.get('.subtitle-overlay').text()).toContain('Second line')
+    expect(wrapper.get('.subtitle-overlay').text()).not.toContain('First line')
+
+    wrapper.unmount()
+  })
+
+  it('clears the overlay when no subtitle is selected', async () => {
+    const wrapper = mountPlayer()
+    const track = fakeTrack([fakeCue('Hello party')])
+    appendSubtitleTrack(wrapper, track)
+    await vi.waitFor(() => {
+      expect(wrapper.get('.subtitle-overlay').text()).toContain('Hello party')
+    })
+
+    await wrapper.setProps({ activeSubtitleIndex: null })
+    await flushPromises()
+
+    expect(wrapper.get('.subtitle-overlay').text()).toBe('')
+    expect(wrapper.get('.subtitle-overlay').isVisible()).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('publishes the measured controls lift for the overlay offset', async () => {
+    const wrapper = mountPlayer({ activeSubtitleIndex: null })
+    await flushPromises()
+
+    // jsdom has no layout, so the measured bar is 0px tall at a 0px bottom
+    // offset; the 10px gap is what remains. The CSS lift itself (bar below
+    // the captions while visible, captions back at the bottom when idle)
+    // is exercised in a real browser.
+    expect(wrapper.attributes('style') ?? '').toContain('--controls-lift')
+
+    wrapper.unmount()
   })
 })

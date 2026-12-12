@@ -386,6 +386,7 @@ const {
   versionPickerState,
   resumePromptState,
   signalReady: onStreamReady,
+  selectedTextSubIndex: activeSubtitleIndex,
   changeTextSubtitle: onChangeTextSubtitle,
   selectVideo,
   resumeSelection: onResume,
@@ -1718,7 +1719,8 @@ async function submitBecomeHost(payload: { username: string; password: string })
               </div>
             </div>
             <VideoPlayer ref="videoPlayer" :stream-url="party.myStreamUrl || ''" :title="party.currentVideo.title"
-              :playing="party.playbackState.playing" :stream-offset="party.streamOffset" @play="onVideoPlay"
+              :playing="party.playbackState.playing" :stream-offset="party.streamOffset"
+              :active-subtitle-index="activeSubtitleIndex" @play="onVideoPlay"
               @pause="onVideoPause" @seeking="onVideoSeeking" @seeked="onVideoSeeked" @timeupdate="onVideoTimeUpdate"
               @ended="onVideoEnded" @ready="onStreamReady">
               <template #settings>

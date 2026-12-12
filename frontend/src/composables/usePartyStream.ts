@@ -260,15 +260,23 @@ export function usePartyStream(
           track.src = api.subtitleUrl(itemId, mediaSourceId, subtitle.index)
           video.appendChild(track)
           if (track.track) {
-            track.track.mode = subtitle.index === targetIndex ? 'showing' : 'hidden'
+            // The selected track is 'hidden', not 'showing': VideoPlayer
+            // paints its cues in an overlay it can lift clear of the
+            // control bar, and identifies it via selectedTextSubIndex --
+            // which is why the non-selected tracks can stay 'hidden' as
+            // preloads without being painted.
+            track.track.mode = 'hidden'
           }
         }
         if (targetIndex !== null) {
+          // Re-apply 'hidden' once media data arrives: attaching a new
+          // stream can reset track modes, and a selected track left
+          // 'disabled' would stop evaluating cues for the overlay. Every
+          // track is 'hidden' either way (see above); VideoPlayer paints
+          // only the selectedTextSubIndex one.
           video.addEventListener('loadeddata', () => {
             for (const track of Array.from(video.querySelectorAll('track'))) {
-              const match = track.src.match(/\/subtitles\/[^/]+\/(\d+)/)
-              const index = match?.[1] ? parseInt(match[1], 10) : null
-              track.track.mode = index === targetIndex ? 'showing' : 'hidden'
+              if (track.track) track.track.mode = 'hidden'
             }
           }, { once: true })
         }
@@ -283,14 +291,19 @@ export function usePartyStream(
     const video = videoElement()
     if (!video) return
     if (payload.index === -1 || !payload.url) {
+      // Subtitles off: selectedTextSubIndex is already null, so
+      // VideoPlayer's overlay paints nothing. Tracks stay 'hidden'
+      // (loaded) rather than 'disabled' so re-enabling is instant.
       for (const track of Array.from(video.textTracks)) track.mode = 'hidden'
       return
     }
     const elements = Array.from(video.querySelectorAll('track'))
     const target = elements.find((track) => track.src.endsWith(payload.url!))
     if (target) {
+      // Selected track 'hidden' (VideoPlayer paints it, keyed on
+      // selectedTextSubIndex set above); the rest stay 'hidden' preloads.
       for (const track of Array.from(video.textTracks)) {
-        track.mode = track === target.track ? 'showing' : 'hidden'
+        track.mode = 'hidden'
       }
       return
     }
@@ -302,8 +315,12 @@ export function usePartyStream(
     track.src = payload.url
     track.default = true
     const showTrack = () => {
+      // 'hidden' activates the ad-hoc track for VideoPlayer's overlay
+      // (selectedTextSubIndex already points at it); the others are
+      // disabled here exactly as before, since this fallback path is the
+      // one case where no preload set exists to keep warm.
       for (const textTrack of Array.from(video.textTracks)) {
-        textTrack.mode = textTrack === track.track ? 'showing' : 'disabled'
+        textTrack.mode = textTrack === track.track ? 'hidden' : 'disabled'
       }
     }
     track.addEventListener('load', showTrack, { once: true })
@@ -320,6 +337,10 @@ export function usePartyStream(
   })
   return {
     reloading,
+    // The stream index VideoPlayer should paint cues for, or null when
+    // subtitles are off. This local selection, not the party's
+    // subtitle_index, is what the overlay follows.
+    selectedTextSubIndex,
     versionPickerState,
     resumePromptState,
     signalReady,

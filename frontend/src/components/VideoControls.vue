@@ -156,8 +156,9 @@ function selectedBurnedSubtitleIndex(): number {
 function applyInitialSubtitleSelection() {
   // Only auto-apply the default selection for PGS / image subs, which
   // need a backend stream restart with SubtitleMethod=Encode. Text-sub
-  // auto-show is handled by PartyView's auto-load watcher, which sets
-  // textTrack.mode='showing' on the default <track> as it preloads --
+  // auto-show is handled by PartyView's auto-load watcher, which selects
+  // the default <track> as it preloads (its cues are painted by
+  // VideoPlayer's overlay from a 'hidden' track) --
   // routing text subs through this path raced the auto-load and left
   // a stray ad-hoc 'Subtitles' track in the CC menu.
   const idx = selectedSubtitle.value

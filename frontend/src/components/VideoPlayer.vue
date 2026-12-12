@@ -16,6 +16,12 @@ const props = defineProps<{
   // streamOffset. HLS.js should NOT be told to seek to streamOffset --
   // that would double-offset and land at 2x the intended position.
   streamOffset?: number
+  // Stream index of the viewer's selected text subtitle track, or null/-1
+  // when subtitles are off. The track itself lives on the <video> element
+  // (created by usePartyStream); VideoPlayer only paints its cues, in an
+  // overlay it can lift clear of the control bar. See the subtitle overlay
+  // section below.
+  activeSubtitleIndex?: number | null
 }>()
 
 const emit = defineEmits<{
@@ -47,11 +53,21 @@ const volume = ref(1)
 const isMuted = ref(false)
 const isFullscreen = ref(false)
 const controlsVisible = ref(true)
+// Distance from the player's bottom edge to just above the control bar
+// (bar height + its own bottom offset + a gap), measured from the live bar
+// so the subtitle overlay clears it in inline, fullscreen and mobile
+// layouts alike. Published to CSS as --controls-lift on the root element.
+const controlsLift = ref(64)
 const isScrubbing = ref(false)
 const settingsOpen = ref(false)
 const playbackRate = ref(1)
 const volumePopoverOpen = ref(false)
 const volumeDragging = ref(false)
+// Last pointer type seen over the player. Clicks carry no pointerType, so
+// onVideoClick needs this to tell a touch tap (reveal controls only) from
+// a mouse click (toggle play). It must not gate auto-hide: touch follows
+// the same hide timer as mouse, or the chrome stays up forever.
+const lastPointerType = ref('mouse')
 
 const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 2]
 const CONTROLS_HIDE_DELAY = 2600
@@ -68,6 +84,9 @@ const volumePercent = computed(() => (isMuted.value ? 0 : volume.value * 100))
 const timelineStyle = computed(() => ({
   '--progress': `${progressPercent.value}%`,
   '--buffered': `${Math.max(progressPercent.value, bufferedPercent.value)}%`,
+}))
+const playerStyle = computed(() => ({
+  '--controls-lift': `${controlsLift.value}px`,
 }))
 const currentTimeLabel = computed(() => formatTime(currentTime.value))
 const durationLabel = computed(() => (hasDuration.value ? formatTime(duration.value) : '0:00'))
@@ -121,10 +140,14 @@ function clearHideTimer() {
 
 function scheduleHide() {
   clearHideTimer()
-  if (isTouchPointer() || !isPlaying.value || isScrubbing.value || settingsOpen.value || volumePopoverOpen.value) return
+  if (!isPlaying.value || isScrubbing.value || settingsOpen.value || volumePopoverOpen.value) return
   hideTimer = setTimeout(() => {
     hideTimer = null
-    if (isTouchPointer() || !isPlaying.value || isScrubbing.value || settingsOpen.value || volumePopoverOpen.value) {
+    // Re-check at fire time: scrubbing / an open settings or volume popover
+    // / a pause since scheduling all keep the chrome up. Those paths each
+    // reschedule on their own way out (onScrubEnd, the settingsOpen watcher,
+    // closeVolumePopover), so dropping the hide here is safe.
+    if (!isPlaying.value || isScrubbing.value || settingsOpen.value || volumePopoverOpen.value) {
       return
     }
     controlsVisible.value = false
@@ -137,17 +160,10 @@ function showControls(pointerType: string | PointerEvent | FocusEvent | Keyboard
     : (pointerType as PointerEvent | undefined)?.pointerType || lastPointerType.value
   if (resolved) lastPointerType.value = resolved
   controlsVisible.value = true
-  // Touch users need an explicit second tap on a control; don't auto-hide
-  // the chrome while they are trying to hit pause.
-  if (isTouchPointer(resolved)) {
-    clearHideTimer()
-    return
-  }
   if (isPlaying.value) scheduleHide()
 }
 
 // ─── Playback actions ───────────────────────────────────────────────
-const lastPointerType = ref('mouse')
 let suppressNextVideoClick = false
 
 function notePointerType(event: PointerEvent) {
@@ -276,6 +292,9 @@ async function toggleFullscreen() {
 function onFullscreenChange() {
   isFullscreen.value = document.fullscreenElement === rootEl.value
   showControls()
+  // The bar gains a 20px bottom inset in fullscreen, which a height-only
+  // ResizeObserver cannot see.
+  measureControlsLift()
 }
 
 function toggleSettings() {
@@ -419,6 +438,147 @@ watch(isPlaying, (playing) => {
 watch([isScrubbing, settingsOpen], () => {
   if (isScrubbing.value || settingsOpen.value) clearHideTimer()
   else scheduleHide()
+})
+
+// ─── Subtitle overlay ───────────────────────────────────────────────
+// Native cue rendering paints inside the <video> box at its bottom edge,
+// underneath the control bar, and CSS cannot move it (transform/bottom on
+// ::cue are ignored; padding the video would resize the picture instead).
+// So the player paints the selected track's cues itself: the track stays
+// mode 'hidden' (loaded, cues evaluated, not browser-painted) and this
+// overlay shows the active cues, sitting at the bottom normally and
+// lifting above the control bar while the bar is visible (see
+// --controls-lift in the stylesheet). The selected track is identified by
+// activeSubtitleIndex, matched against the <track> elements usePartyStream
+// appended to the video element; every other track stays 'hidden' as a
+// preload so switching remains instant.
+//
+// Picture-in-picture and iOS-style native fullscreen show only the video
+// element, never this overlay, so in those surfaces the track is handed
+// back to native painting ('showing') and the overlay empties.
+const subtitleOverlayEl = ref<HTMLElement | null>(null)
+const controlsEl = ref<HTMLElement | null>(null)
+const hasSubtitles = ref(false)
+const nativeSubtitleSurface = ref(false)
+let activeSubtitleTrack: TextTrack | null = null
+let activeSubtitleElement: HTMLTrackElement | null = null
+let subtitleSignature = ''
+let subtitleObserver: MutationObserver | null = null
+let controlsObserver: ResizeObserver | null = null
+
+function measureControlsLift() {
+  const el = controlsEl.value
+  if (!el) return
+  const bottom = parseFloat(window.getComputedStyle(el).bottom) || 0
+  // 10px of breathing room between the bar's top edge and the captions.
+  controlsLift.value = el.offsetHeight + bottom + 10
+}
+
+function onSubtitleCueChange() {
+  refreshSubtitleOverlay()
+}
+
+function refreshSubtitleOverlay() {
+  const overlay = subtitleOverlayEl.value
+  if (!overlay) return
+  const track = nativeSubtitleSurface.value ? null : activeSubtitleTrack
+  const cues = track?.activeCues ? Array.from(track.activeCues) : []
+  const cueText = (cue: TextTrackCue) => ('text' in cue ? String((cue as { text: unknown }).text ?? '') : '')
+  const signature = cues.map((cue) => `${cue.startTime}:${cue.endTime}:${cueText(cue)}`).join('|')
+  // timeupdate also calls this (some engines skip cuechange for hidden
+  // tracks), so skip the rebuild when the active set has not changed.
+  if (signature === subtitleSignature && hasSubtitles.value === (cues.length > 0)) return
+  subtitleSignature = signature
+  overlay.replaceChildren()
+  cues.forEach((cue, index) => {
+    if (index > 0) overlay.appendChild(document.createElement('br'))
+    const span = document.createElement('span')
+    span.className = 'subtitle-cue'
+    if ('getCueAsHTML' in cue) {
+      span.appendChild((cue as VTTCue).getCueAsHTML().cloneNode(true))
+    } else {
+      span.textContent = cueText(cue)
+    }
+    overlay.appendChild(span)
+  })
+  hasSubtitles.value = cues.length > 0
+}
+
+function resolveActiveSubtitleTrack(): { element: HTMLTrackElement; track: TextTrack } | null {
+  const video = videoEl.value
+  if (!video || props.activeSubtitleIndex == null || props.activeSubtitleIndex < 0) return null
+  for (const element of Array.from(video.querySelectorAll('track'))) {
+    const trackElement = element as HTMLTrackElement
+    if (trackElement.kind !== 'subtitles' || !trackElement.track) continue
+    // Same index-in-URL match usePartyStream uses to address a track.
+    const match = trackElement.src.match(/\/subtitles\/[^/]+\/(\d+)/)
+    if (match?.[1] && parseInt(match[1], 10) === props.activeSubtitleIndex) {
+      return { element: trackElement, track: trackElement.track }
+    }
+  }
+  return null
+}
+
+function detachSubtitleTrack() {
+  if (activeSubtitleTrack) activeSubtitleTrack.removeEventListener('cuechange', onSubtitleCueChange)
+  if (activeSubtitleElement) activeSubtitleElement.removeEventListener('load', onSubtitleCueChange)
+  activeSubtitleTrack = null
+  activeSubtitleElement = null
+  subtitleSignature = ''
+  const overlay = subtitleOverlayEl.value
+  if (overlay) overlay.replaceChildren()
+  hasSubtitles.value = false
+}
+
+function syncActiveSubtitleTrack() {
+  const resolved = resolveActiveSubtitleTrack()
+  if (resolved && resolved.track === activeSubtitleTrack && resolved.element === activeSubtitleElement) {
+    applySubtitleTrackMode()
+    refreshSubtitleOverlay()
+    return
+  }
+  detachSubtitleTrack()
+  if (!resolved) return
+  activeSubtitleTrack = resolved.track
+  activeSubtitleElement = resolved.element
+  applySubtitleTrackMode()
+  activeSubtitleTrack.addEventListener('cuechange', onSubtitleCueChange)
+  activeSubtitleElement.addEventListener('load', onSubtitleCueChange)
+  refreshSubtitleOverlay()
+}
+
+function applySubtitleTrackMode() {
+  if (!activeSubtitleTrack) return
+  const desired: TextTrackMode = nativeSubtitleSurface.value ? 'showing' : 'hidden'
+  if (activeSubtitleTrack.mode !== desired) {
+    try {
+      activeSubtitleTrack.mode = desired
+    } catch {
+      // A track still being torn down by a stream switch; the next sync
+      // (mutation / track-list change) re-applies the mode.
+    }
+  }
+}
+
+function onEnterNativeSubtitleSurface() {
+  if (nativeSubtitleSurface.value) return
+  nativeSubtitleSurface.value = true
+  syncActiveSubtitleTrack()
+}
+
+function onLeaveNativeSubtitleSurface() {
+  if (!nativeSubtitleSurface.value) return
+  nativeSubtitleSurface.value = false
+  subtitleSignature = ''
+  syncActiveSubtitleTrack()
+}
+
+function onTextTracksChange() {
+  syncActiveSubtitleTrack()
+}
+
+watch(() => props.activeSubtitleIndex, () => {
+  syncActiveSubtitleTrack()
 })
 
 let hls: Hls | null = null
@@ -600,10 +760,14 @@ function onSeeking() {
 }
 
 function onSeeked() {
+  // A seek can land inside a cue without any cuechange in engines that
+  // skip it for hidden tracks; the signature check makes this cheap.
+  refreshSubtitleOverlay()
   if (!isSyncing.value && videoEl.value) emit('seeked', videoEl.value.currentTime)
 }
 
 function onTimeupdate() {
+  refreshSubtitleOverlay()
   syncFromVideo()
   if (!isSyncing.value && videoEl.value) {
     emit('timeupdate', videoEl.value.currentTime)
@@ -677,6 +841,31 @@ watch(
 onMounted(() => {
   document.addEventListener('fullscreenchange', onFullscreenChange)
   document.addEventListener('pointerdown', onDocumentPointerDown)
+  measureControlsLift()
+  if (controlsEl.value && typeof ResizeObserver !== 'undefined') {
+    controlsObserver = new ResizeObserver(() => measureControlsLift())
+    controlsObserver.observe(controlsEl.value)
+  }
+  window.addEventListener('resize', measureControlsLift)
+  const video = videoEl.value
+  if (video) {
+    // Tracks are appended/removed by usePartyStream after async fetches,
+    // and the selected index can be set before its element exists, so
+    // re-resolve whenever the video's children change.
+    subtitleObserver = new MutationObserver(() => syncActiveSubtitleTrack())
+    subtitleObserver.observe(video, { childList: true })
+    if (typeof video.textTracks?.addEventListener === 'function') {
+      video.textTracks.addEventListener('change', onTextTracksChange)
+    }
+    video.addEventListener('enterpictureinpicture', onEnterNativeSubtitleSurface)
+    video.addEventListener('leavepictureinpicture', onLeaveNativeSubtitleSurface)
+    // iOS-style native fullscreen is the only surface where the overlay
+    // cannot follow the video; hand painting back to the browser there.
+    const nativeVideo = video as HTMLElement
+    nativeVideo.addEventListener('webkitbeginfullscreen', onEnterNativeSubtitleSurface)
+    nativeVideo.addEventListener('webkitendfullscreen', onLeaveNativeSubtitleSurface)
+    syncActiveSubtitleTrack()
+  }
   if (props.streamUrl) {
     attachStream(props.streamUrl)
   }
@@ -688,6 +877,21 @@ onBeforeUnmount(() => {
   clearVolumeCloseTimer()
   document.removeEventListener('fullscreenchange', onFullscreenChange)
   document.removeEventListener('pointerdown', onDocumentPointerDown)
+  window.removeEventListener('resize', measureControlsLift)
+  controlsObserver?.disconnect()
+  subtitleObserver?.disconnect()
+  detachSubtitleTrack()
+  const videoElRef = videoEl.value
+  if (videoElRef) {
+    if (typeof videoElRef.textTracks?.removeEventListener === 'function') {
+      videoElRef.textTracks.removeEventListener('change', onTextTracksChange)
+    }
+    videoElRef.removeEventListener('enterpictureinpicture', onEnterNativeSubtitleSurface)
+    videoElRef.removeEventListener('leavepictureinpicture', onLeaveNativeSubtitleSurface)
+    const nativeVideo = videoElRef as HTMLElement
+    nativeVideo.removeEventListener('webkitbeginfullscreen', onEnterNativeSubtitleSurface)
+    nativeVideo.removeEventListener('webkitendfullscreen', onLeaveNativeSubtitleSurface)
+  }
   destroyHls()
   const video = videoEl.value
   if (video?.hasAttribute('src')) {
@@ -700,7 +904,7 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
 </script>
 
 <template>
-  <div ref="rootEl" class="video-player" :class="{
+  <div ref="rootEl" class="video-player" :style="playerStyle" :class="{
     'is-idle': !controlsVisible,
     'is-playing': isPlaying,
     'is-fullscreen': isFullscreen,
@@ -731,7 +935,12 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
       </button>
     </Transition>
 
-    <div class="player-controls flex flex-row items-center gap-1 p-1">
+    <!-- Cues are painted here instead of natively so they can lift clear
+         of the control bar (bottom transition tied to .is-idle below).
+         Contents are managed imperatively from the active cues. -->
+    <div v-show="hasSubtitles" ref="subtitleOverlayEl" class="subtitle-overlay" aria-hidden="true" />
+
+    <div ref="controlsEl" class="player-controls flex flex-row items-center gap-1 p-1">
       <button type="button" class="icon-btn p-0.5" :title="isPlaying ? t('player_pause') : t('player_play')"
         :aria-label="isPlaying ? t('player_pause') : t('player_play')" @click="togglePlay">
         <svg v-if="isPlaying" viewBox="0 0 24 24" aria-hidden="true">
@@ -821,6 +1030,10 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
 <style scoped>
 .video-player {
   position: relative;
+  /* Inline-size containment only, so descendant cqw units track the
+     player width (subtitle font sizing) without letting the captions
+     influence the player's own size. */
+  container-type: inline-size;
   width: 100%;
   /* Fill the height left in the video column after the controls strip.
      min-height:0 lets it shrink below the video's intrinsic height
@@ -1002,6 +1215,42 @@ defineExpose({ videoEl, isSyncing, isBuffering, getHls: () => hls })
     0 18px 50px rgba(0, 0, 0, 0.55),
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
   transition: opacity var(--transition-normal), transform var(--transition-normal);
+}
+
+/* ─── Subtitle overlay ───
+   At rest the captions sit near the bottom edge, like native cues.
+   While the control bar is shown they ride up to --controls-lift (the
+   bar's measured top edge plus a gap, set from JS), animating with the
+   same easing the bar fades with. z-index stays under the bar so its
+   popovers paint over captions rather than under them. */
+.subtitle-overlay {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  z-index: 2;
+  width: min(92%, 72ch);
+  transform: translateX(-50%);
+  color: #fff;
+  font-size: clamp(13px, 2vw, 30px);
+  font-size: clamp(13px, 2.2cqw, 34px);
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+  transition: bottom var(--transition-normal);
+}
+
+.video-player:not(.is-idle) .subtitle-overlay {
+  bottom: var(--controls-lift, 64px);
+}
+
+.subtitle-cue {
+  display: inline-block;
+  padding: 0.08em 0.34em;
+  border-radius: 0.16em;
+  background: rgba(0, 0, 0, 0.72);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 .timeline-row {
