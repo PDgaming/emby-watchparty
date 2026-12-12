@@ -907,7 +907,12 @@ class JellyfinProvider:
         headers.update(plan.upstream_headers)
         if range_header:
             headers["Range"] = range_header
-        return await self._client.gateway.open_stream(resource.url, headers=headers)
+        return await self._client.gateway.open_stream(
+            resource.url,
+            headers=headers,
+            timeout=30.0,
+            follow_redirects=False,
+        )
 
 
 class _JellyfinGateway(MediaServerGateway):

@@ -137,16 +137,44 @@ class MediaServerGateway:
         self,
         path: str,
         *,
+        timeout: float | httpx.Timeout | None = None,
         headers: dict[str, str] | None = None,
         params: QueryParams | None = None,
+        follow_redirects: bool = False,
     ) -> httpx.Response:
-        request = self.client.build_request(
-            "GET",
-            self.url(path),
-            headers=headers,
-            params=params,
-        )
-        return await self.client.send(request, stream=True)
+        attempts = 1 + len(self.RETRY_DELAYS)
+        for attempt in range(attempts):
+            request = self.client.build_request(
+                "GET",
+                self.url(path),
+                headers=headers,
+                params=params,
+                timeout=httpx.USE_CLIENT_DEFAULT if timeout is None else timeout,
+            )
+            try:
+                response = await self.client.send(
+                    request, stream=True, follow_redirects=follow_redirects
+                )
+            except (httpx.ConnectError, httpx.ReadTimeout):
+                if attempt + 1 >= attempts:
+                    raise
+                self.logger.warning(
+                    "Emby stream retry: method=GET attempt=%s reason=transport",
+                    attempt + 1,
+                )
+                await asyncio.sleep(self.RETRY_DELAYS[attempt])
+                continue
+
+            if response.status_code not in self.RETRYABLE_STATUSES or attempt + 1 >= attempts:
+                return response
+            await response.aclose()
+            self.logger.warning(
+                "Emby stream retry: method=GET attempt=%s status=%s",
+                attempt + 1,
+                response.status_code,
+            )
+            await asyncio.sleep(self.RETRY_DELAYS[attempt])
+        raise RuntimeError("unreachable retry state")
 
 
 # Backward-compatible import for existing Emby-focused callers and tests.

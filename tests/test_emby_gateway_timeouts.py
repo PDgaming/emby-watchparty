@@ -71,3 +71,58 @@ def test_streamed_segments_are_bounded_too():
 
     assert seen["read"] == 30.0
     assert seen["connect"] == 5.0
+
+
+def test_open_stream_retries_transient_transport_failure():
+    attempts = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise httpx.ConnectError("boom", request=request)
+        return httpx.Response(200, content=b"ok")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler), timeout=CLIENT_TIMEOUT)
+    gateway = EmbyGateway(client, "http://emby.test", logging.getLogger("test-gateway"))
+
+    async def exercise() -> httpx.Response:
+        response = await gateway.open_stream("/emby/Videos/movie-1/segment0.ts")
+        try:
+            return response
+        finally:
+            await response.aclose()
+
+    response = asyncio.run(exercise())
+
+    assert attempts == 2
+    assert response.status_code == 200
+
+
+def test_open_stream_retries_retryable_status():
+    attempts = 0
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            return httpx.Response(502, content=b"bad gateway")
+        return httpx.Response(200, content=b"ok")
+
+    client = httpx.AsyncClient(transport=httpx.MockTransport(handler), timeout=CLIENT_TIMEOUT)
+    gateway = EmbyGateway(client, "http://emby.test", logging.getLogger("test-gateway"))
+
+    async def exercise() -> httpx.Response:
+        response = await gateway.open_stream("/emby/Videos/movie-1/segment0.ts")
+        try:
+            body = await response.aread()
+            response._content = body
+            return response
+        finally:
+            await response.aclose()
+
+    response = asyncio.run(exercise())
+
+    assert attempts == 2
+    assert response.status_code == 200
+    assert response.content == b"ok"

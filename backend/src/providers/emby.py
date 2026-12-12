@@ -677,7 +677,9 @@ class EmbyProvider:
         range_header: str | None = None,
     ) -> httpx.Response:
         headers = self._hls_headers(plan, resource, range_header)
-        request = self._client.gateway.client.build_request(
-            "GET", resource.url, headers=headers, timeout=30.0
+        return await self._client.gateway.open_stream(
+            resource.url,
+            headers=headers,
+            timeout=30.0,
+            follow_redirects=False,
         )
-        return await self._client.gateway.client.send(request, stream=True, follow_redirects=False)
