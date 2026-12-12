@@ -404,6 +404,21 @@ const {
 }, () => videoPlayer.value?.videoEl ?? null)
 
 const versionInfo = ref({ version: '', codename: '' })
+const visualViewportHeight = ref<number | null>(null)
+const partyContainerStyle = computed(() =>
+  visualViewportHeight.value !== null ? { height: `${visualViewportHeight.value}px` } : undefined,
+)
+
+function syncVisualViewport() {
+  const vv = window.visualViewport
+  if (!vv) return
+  if (vv.height < window.innerHeight - 10) {
+    visualViewportHeight.value = Math.round(vv.height)
+    if (window.scrollY !== 0) window.scrollTo(0, 0)
+  } else {
+    visualViewportHeight.value = null
+  }
+}
 
 onMounted(async () => {
   // Install listeners without capturing a cookie. The HTTP join owns the
@@ -418,6 +433,9 @@ onMounted(async () => {
   // Informational requests wait for join confirmation for the same reason.
 
   attachChat()
+  syncVisualViewport()
+  window.visualViewport?.addEventListener('resize', syncVisualViewport)
+  window.visualViewport?.addEventListener('scroll', syncVisualViewport)
   attachVoting()
 
   // Playback sync handlers -- matching v1.6.0 deduplication
@@ -839,6 +857,8 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  window.visualViewport?.removeEventListener('resize', syncVisualViewport)
+  window.visualViewport?.removeEventListener('scroll', syncVisualViewport)
   disposeChat()
   // Would otherwise keep ticking after the view is gone and push a route the
   // user has already navigated away from.
@@ -1337,7 +1357,7 @@ async function submitBecomeHost(payload: { username: string; password: string })
 
   <!-- Party room -->
   <div v-if="joined" class="party-container flex flex-col h-screen h-dvh bg-bg-primary"
-    :class="{ 'library-open': showLibrary }">
+    :class="{ 'library-open': showLibrary }" :style="partyContainerStyle">
     <!-- Reconnecting banner: shown when the socket has dropped and
          socket.io-client is attempting to reconnect. Without this, a
          mid-party disconnect looks identical to a healthy connection
@@ -2929,8 +2949,8 @@ async function submitBecomeHost(payload: { username: string; password: string })
     flex: 0 0 auto;
     width: 100%;
     aspect-ratio: 16 / 9;
-    min-height: min(200px, 45dvh);
-    max-height: 45dvh;
+    min-height: min(140px, 40%);
+    max-height: 45%;
   }
 
   .chat-hidden .video-area {
