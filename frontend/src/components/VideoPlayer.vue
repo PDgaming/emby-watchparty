@@ -131,12 +131,15 @@ function scheduleHide() {
   }, CONTROLS_HIDE_DELAY)
 }
 
-function showControls(pointerType = lastPointerType.value) {
-  if (pointerType) lastPointerType.value = pointerType
+function showControls(pointerType: string | PointerEvent | FocusEvent | KeyboardEvent | Event | undefined = lastPointerType.value) {
+  const resolved = typeof pointerType === 'string'
+    ? pointerType
+    : (pointerType as PointerEvent | undefined)?.pointerType || lastPointerType.value
+  if (resolved) lastPointerType.value = resolved
   controlsVisible.value = true
   // Touch users need an explicit second tap on a control; don't auto-hide
   // the chrome while they are trying to hit pause.
-  if (isTouchPointer(pointerType)) {
+  if (isTouchPointer(resolved)) {
     clearHideTimer()
     return
   }
